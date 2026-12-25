@@ -1,0 +1,21 @@
+# Secrets & API Keys (NEVER commit)
+.env
+.nebius_env
+*.key
+*.pem
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+build/
+dist_build/
+*.egg-info/
+.venv/
+venv/
+
+# Ephemeral execution sandboxes
+.nforge_worktrees/
+tmp_bench_*/

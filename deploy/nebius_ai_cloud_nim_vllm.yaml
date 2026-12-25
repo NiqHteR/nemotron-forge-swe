@@ -1,0 +1,40 @@
+# Nebius AI Cloud H100/H200 Self-Hosted NVIDIA NIM / vLLM Deployment Spec
+# Complements Direct Nebius Token Factory API with dedicated Nebius AI Cloud GPU inference
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nemotron-super-49b-nebius-cloud
+  labels:
+    app: nemotron-forge-inference
+    platform: nebius-ai-cloud
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nemotron-forge-inference
+  template:
+    metadata:
+      labels:
+        app: nemotron-forge-inference
+    spec:
+      containers:
+        - name: vllm-nemotron-engine
+          image: vllm/vllm-openai:latest
+          args:
+            - "--model"
+            - "nvidia/Llama-3_3-Nemotron-Super-49B-v1"
+            - "--tensor-parallel-size"
+            - "2"
+            - "--max-model-len"
+            - "65536"
+            - "--trust-remote-code"
+            - "--enable-auto-tool-choice"
+            - "--tool-call-parser"
+            - "llama3_json"
+            - "--port"
+            - "8000"
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              nvidia.com/gpu: "2"
