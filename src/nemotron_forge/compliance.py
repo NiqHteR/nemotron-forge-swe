@@ -1,6 +1,4 @@
 # Strict Hackathon Compliance Enforcer for Devpost Nebius AI Builder Hackathon.
-# Blocks 3rd-party routers/aggregators and enforces open-weight NVIDIA/Nemotron models
-# running directly on Nebius Token Factory API or Nebius AI Cloud GPU endpoints.
 from __future__ import annotations
 
 import pathlib
@@ -123,11 +121,7 @@ class NebiusComplianceGuard:
                     "Acik agirlikli NVIDIA / Nemotron modeli zorunludur."
                 )
 
-        is_nvidia_open = (
-            low.startswith("nvidia/")
-            or "nemotron" in low
-            or "openshell" in low
-        )
+        is_nvidia_open = low.startswith("nvidia/") or "nemotron" in low or "openshell" in low
         if not is_nvidia_open:
             raise ComplianceViolationError(
                 f"Best Use of NVIDIA & cekirdek kurali geregi acik agirlikli NVIDIA/Nemotron modeli secilmelidir: '{cleaned}'"
@@ -169,8 +163,12 @@ class NebiusComplianceGuard:
             ".github/workflows/ci.yml",
             "src/nemotron_forge/compliance.py",
             "src/nemotron_forge/token_factory_client.py",
+            "src/nemotron_forge/crossfile_dependency_graph.py",
             "src/nemotron_forge/ast_fault_localizer.py",
+            "src/nemotron_forge/surgical_patcher.py",
+            "src/nemotron_forge/mutation_verifier.py",
             "src/nemotron_forge/autonomous_swe_agent.py",
+            "src/nemotron_forge/live_server.py",
             "src/nemotron_forge/cli.py",
             "docs/index.html",
             "tests/test_nemotron_forge.py",

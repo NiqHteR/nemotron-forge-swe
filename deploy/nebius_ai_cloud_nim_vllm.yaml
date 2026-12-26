@@ -1,5 +1,4 @@
 # Nebius AI Cloud H100/H200 Self-Hosted NVIDIA NIM / vLLM Deployment Spec
-# Complements Direct Nebius Token Factory API with dedicated Nebius AI Cloud GPU inference
 apiVersion: apps/v1
 kind: Deployment
 metadata:

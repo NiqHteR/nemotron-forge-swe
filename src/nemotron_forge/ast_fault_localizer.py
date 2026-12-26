@@ -1,4 +1,4 @@
-# AST Call-Graph Indexer & Ochiai Spectrum-Based Fault Localization (SBFL) Engine.
+# Cross-File Propagated Ochiai Spectrum-Based Fault Localization (SBFL) Engine (V2.0).
 from __future__ import annotations
 
 import ast
@@ -7,9 +7,11 @@ import os
 import re
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
+
+from .crossfile_dependency_graph import CrossFileDependencyAnalyzer
 
 
 @dataclass
@@ -30,11 +32,13 @@ class FaultCandidate:
     start_line: int
     end_line: int
     ochiai_score: float
+    crossfile_bonus: float
     composite_score: float
     failing_hits: int
     passing_hits: int
     risk_signals: List[str]
-    source_excerpt: str
+    linked_files: List[str] = field(default_factory=list)
+    source_excerpt: str = ""
 
 
 def compute_ochiai(n_ef: int, n_nf: int, n_ep: int) -> float:
@@ -83,6 +87,12 @@ class ASTRepositoryAnalyzer:
                                     risks.add("boundary_inequality_operator")
                         if isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.FloorDiv):
                             risks.add("floor_division_precision")
+                        if isinstance(sub, ast.JoinedStr):
+                            for val in sub.values:
+                                if isinstance(val, ast.Constant) and isinstance(val.value, str):
+                                    up = val.value.upper()
+                                    if "SELECT " in up or "WHERE " in up or "DELETE " in up:
+                                        risks.add("raw_sql_fstring_interpolation")
 
                     spans.append(
                         FunctionSpan(
@@ -118,6 +128,7 @@ class ASTSpectrumFaultLocalizer:
         if existing_pp:
             pp_entries.append(existing_pp)
         env["PYTHONPATH"] = os.pathsep.join(pp_entries)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         return env
 
     def discover_unittest_ids(self) -> List[str]:
@@ -145,12 +156,12 @@ class ASTSpectrumFaultLocalizer:
 
     def run_test_suite_summary(self) -> Dict[str, object]:
         proc = subprocess.run(
-            [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+            [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
             cwd=str(self.repo_dir),
             env=self._build_env(),
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=25,
             check=False,
         )
         combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
@@ -164,8 +175,9 @@ class ASTSpectrumFaultLocalizer:
             "output": combined.strip(),
         }
 
-    def localize(self, top_k: int = 5) -> Tuple[List[FaultCandidate], Dict[str, object]]:
+    def localize(self, top_k: int = 6) -> Tuple[List[FaultCandidate], Dict[str, object]]:
         ast_index = ASTRepositoryAnalyzer.index_repository(self.repo_dir)
+        dep_graph = CrossFileDependencyAnalyzer.build_graph(self.repo_dir)
         test_ids = self.discover_unittest_ids()
         env = self._build_env()
 
@@ -201,16 +213,21 @@ class ASTSpectrumFaultLocalizer:
                 "for _, tb in res.failures + res.errors:\n"
                 "    print('__TB__:' + tb)\n"
             )
-            proc = subprocess.run(
-                [sys.executable, "-c", runner],
-                cwd=str(self.repo_dir),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=15,
-                check=False,
-            )
-            out = proc.stdout or ""
+            try:
+                proc = subprocess.run(
+                    [sys.executable, "-c", runner],
+                    cwd=str(self.repo_dir),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=8,
+                    check=False,
+                )
+                out = proc.stdout or ""
+            except subprocess.TimeoutExpired as exc:
+                raw_so = exc.stdout.decode("utf-8", errors="ignore") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+                out = raw_so + "\n__RESULT__:FAIL\n__TB__:TimeoutExpired (probable infinite loop in target function)"
+
             is_pass = "__RESULT__:PASS" in out
             if is_pass:
                 total_passed += 1
@@ -253,17 +270,36 @@ class ASTSpectrumFaultLocalizer:
                     if tb_hit:
                         spectrum[(rel_file, sp.qualname)][2] += 1
 
+        # Base Ochiai per function & max Ochiai per file for cross-file propagation
+        base_ochiai: Dict[Tuple[str, str], float] = {}
+        file_max_ochiai: Dict[str, float] = {rf: 0.0 for rf in ast_index}
+        for rel_file, spans in ast_index.items():
+            for sp in spans:
+                n_ef, n_ep, _ = spectrum[(rel_file, sp.qualname)]
+                n_nf = max(0, total_failed - n_ef)
+                sc = compute_ochiai(n_ef=n_ef, n_nf=n_nf, n_ep=n_ep)
+                base_ochiai[(rel_file, sp.qualname)] = sc
+                if sc > file_max_ochiai[rel_file]:
+                    file_max_ochiai[rel_file] = sc
+
         candidates: List[FaultCandidate] = []
         for rel_file, spans in ast_index.items():
             src_lines = (self.repo_dir / rel_file).read_text(encoding="utf-8").splitlines()
+            neighbor_files = sorted(
+                nf for nf in dep_graph.neighbors_of_file(rel_file)
+                if not nf.startswith("tests/")
+            )
+            max_neighbor_score = max((file_max_ochiai.get(nf, 0.0) for nf in neighbor_files), default=0.0)
+
             for sp in spans:
                 n_ef, n_ep, tb_hits = spectrum[(rel_file, sp.qualname)]
-                n_nf = max(0, total_failed - n_ef)
-                ochiai = compute_ochiai(n_ef=n_ef, n_nf=n_nf, n_ep=n_ep)
-                if n_ef == 0 and tb_hits == 0:
+                ochiai = base_ochiai[(rel_file, sp.qualname)]
+                # If a test timed out before printing __COV__, include risk-bearing functions too
+                if n_ef == 0 and tb_hits == 0 and max_neighbor_score == 0.0 and not sp.risk_signals:
                     continue
+                cross_bonus = round(0.15 * max_neighbor_score, 6) if neighbor_files else 0.0
                 risk_bonus = 0.04 * len(sp.risk_signals) + 0.12 * min(tb_hits, 3)
-                composite = round(ochiai + risk_bonus, 6)
+                composite = round(ochiai + cross_bonus + risk_bonus, 6)
                 excerpt = "\n".join(
                     f"{idx}: {src_lines[idx - 1]}"
                     for idx in range(sp.start_line, min(sp.end_line, len(src_lines)) + 1)
@@ -275,10 +311,12 @@ class ASTSpectrumFaultLocalizer:
                         start_line=sp.start_line,
                         end_line=sp.end_line,
                         ochiai_score=ochiai,
+                        crossfile_bonus=cross_bonus,
                         composite_score=composite,
                         failing_hits=n_ef,
                         passing_hits=n_ep,
                         risk_signals=sp.risk_signals,
+                        linked_files=neighbor_files,
                         source_excerpt=excerpt,
                     )
                 )
@@ -288,6 +326,8 @@ class ASTSpectrumFaultLocalizer:
             "total_tests": total_failed + total_passed,
             "failed_tests": total_failed,
             "passed_tests": total_passed,
-            "failure_logs": "\n".join(fail_outputs)[:4000],
+            "crossfile_edges": dep_graph.symbol_edges,
+            "file_imports": dep_graph.file_imports,
+            "failure_logs": "\n".join(fail_outputs)[:4500],
         }
         return candidates[:top_k], diag

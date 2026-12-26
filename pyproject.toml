@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nemotron-forge-swe"
-version = "1.0.0"
-description = "Autonomous Test-Verified Software Engineering Agent powered directly by Nebius Token Factory & Open-Weight NVIDIA Nemotron Models"
+version = "2.0.0"
+description = "Cross-File AST & Mutation-Verified Autonomous Software Engineering Agent powered directly by Nebius Token Factory & Open-Weight NVIDIA Nemotron Models"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
 authors = [
   {name = "Erkan Yabanoglu"}
 ]
-keywords = ["nebius", "token-factory", "nvidia", "nemotron", "autonomous-swe-agent", "fault-localization"]
+keywords = ["nebius", "token-factory", "nvidia", "nemotron", "autonomous-swe-agent", "mutation-testing", "fault-localization"]
 dependencies = []
 
 [project.optional-dependencies]

@@ -1,17 +1,15 @@
-# Nemotron-Forge CLI (`nforge`).
+# Nemotron-Forge V2.0 CLI (`nforge`).
 from __future__ import annotations
 
 import argparse
-import http.server
 import json
-import os
-import socketserver
 import sys
 from pathlib import Path
 
 from .autonomous_swe_agent import NemotronForgeAgent
 from .benchmark_suite import run_autonomous_benchmark
 from .compliance import NebiusComplianceGuard
+from .live_server import create_command_center_server
 from .token_factory_client import NebiusTokenFactoryClient
 
 
@@ -32,9 +30,9 @@ def cmd_audit(_args: argparse.Namespace) -> int:
     return 0 if audit["passed"] else 1
 
 
-def cmd_bench(_args: argparse.Namespace) -> int:
+def cmd_bench(args: argparse.Namespace) -> int:
     client = NebiusTokenFactoryClient()
-    res = run_autonomous_benchmark(client=client)
+    res = run_autonomous_benchmark(client=client, verify_mutations=not args.no_mutation)
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0 if res["scenarios_healed"] == res["scenarios_total"] else 1
 
@@ -44,26 +42,28 @@ def cmd_heal(args: argparse.Namespace) -> int:
     if not target.is_dir():
         print(f"Hata: Hedef repo klasoru bulunamadi: {target}", file=sys.stderr)
         return 2
-    agent = NemotronForgeAgent()
+    agent = NemotronForgeAgent(verify_mutations=not args.no_mutation)
     outcome = agent.heal_repository(target)
     print(json.dumps(outcome, indent=2, ensure_ascii=False))
     return 0 if outcome.get("healed") else 1
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
-    docs_dir = _repo_root() / "docs"
-    os.chdir(docs_dir)
-    handler = http.server.SimpleHTTPRequestHandler
-    with socketserver.TCPServer(("127.0.0.1", args.port), handler) as httpd:
-        print(f"[Nemotron-Forge Canli Demo] http://127.0.0.1:{args.port} aktif (Durdurmak icin Ctrl+C)")
+    httpd = create_command_center_server(_repo_root(), host=args.host, port=args.port)
+    print(f"[Nemotron-Forge V2 Full-Stack Command Center] http://{args.host}:{args.port} aktif (Ctrl+C ile durdur)")
+    try:
         httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nforge",
-        description="Nemotron-Forge: Direct Nebius Token Factory & NVIDIA Nemotron Autonomous SWE Agent",
+        description="Nemotron-Forge V2.0: Direct Nebius Token Factory & NVIDIA Nemotron Multi-File Autonomous SWE Agent",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -73,14 +73,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_aud = sub.add_parser("audit", help="Run OSI Apache-2.0 & anti-router hackathon compliance audit")
     p_aud.set_defaults(func=cmd_audit)
 
-    p_ben = sub.add_parser("bench", help="Run 3-scenario multi-file autonomous bug-healing benchmark")
+    p_ben = sub.add_parser("bench", help="Run 8-scenario multi-file SWE + AST mutation benchmark")
+    p_ben.add_argument("--no-mutation", action="store_true", help="Skip post-patch AST mutation testing")
     p_ben.set_defaults(func=cmd_bench)
 
-    p_heal = sub.add_parser("heal", help="Autonomously localize and repair failing tests in a Python repo")
+    p_heal = sub.add_parser("heal", help="Autonomously localize, repair, and mutation-test a Python repo")
     p_heal.add_argument("--repo", required=True, help="Path to target Python repository")
+    p_heal.add_argument("--no-mutation", action="store_true", help="Skip post-patch AST mutation testing")
     p_heal.set_defaults(func=cmd_heal)
 
-    p_srv = sub.add_parser("serve", help="Start live interactive Web Command Center")
+    p_srv = sub.add_parser("serve", help="Start live Full-Stack REST + Web Command Center")
+    p_srv.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     p_srv.add_argument("--port", type=int, default=8765, help="Local HTTP port (default: 8765)")
     p_srv.set_defaults(func=cmd_serve)
     return parser
