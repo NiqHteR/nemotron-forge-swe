@@ -1,4 +1,4 @@
-# Cross-File Propagated Ochiai Spectrum-Based Fault Localization (SBFL) Engine (V2.0).
+# Cross-File Propagated Ochiai Spectrum-Based Fault Localization (SBFL) Engine (V3.0).
 from __future__ import annotations
 
 import ast
@@ -226,7 +226,7 @@ class ASTSpectrumFaultLocalizer:
                 out = proc.stdout or ""
             except subprocess.TimeoutExpired as exc:
                 raw_so = exc.stdout.decode("utf-8", errors="ignore") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-                out = raw_so + "\n__RESULT__:FAIL\n__TB__:TimeoutExpired (probable infinite loop in target function)"
+                out = raw_so + "\n__RESULT__:FAIL\n__TB__:TimeoutExpired"
 
             is_pass = "__RESULT__:PASS" in out
             if is_pass:
@@ -270,7 +270,6 @@ class ASTSpectrumFaultLocalizer:
                     if tb_hit:
                         spectrum[(rel_file, sp.qualname)][2] += 1
 
-        # Base Ochiai per function & max Ochiai per file for cross-file propagation
         base_ochiai: Dict[Tuple[str, str], float] = {}
         file_max_ochiai: Dict[str, float] = {rf: 0.0 for rf in ast_index}
         for rel_file, spans in ast_index.items():
@@ -294,7 +293,6 @@ class ASTSpectrumFaultLocalizer:
             for sp in spans:
                 n_ef, n_ep, tb_hits = spectrum[(rel_file, sp.qualname)]
                 ochiai = base_ochiai[(rel_file, sp.qualname)]
-                # If a test timed out before printing __COV__, include risk-bearing functions too
                 if n_ef == 0 and tb_hits == 0 and max_neighbor_score == 0.0 and not sp.risk_signals:
                     continue
                 cross_bonus = round(0.15 * max_neighbor_score, 6) if neighbor_files else 0.0

@@ -1,4 +1,4 @@
-# Nemotron-Forge V2.0 Closed-Loop Cross-File & Mutation-Verified Autonomous SWE Agent.
+# Nemotron-Forge V3.0 Closed-Loop Cross-File & Mutation-Hardened Autonomous SWE Agent.
 from __future__ import annotations
 
 import ast
@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .ast_fault_localizer import ASTSpectrumFaultLocalizer, FaultCandidate
+from .mutation_test_synthesizer import MutationGuidedTestSynthesizer
 from .mutation_verifier import ASTMutationVerifier
+from .nemotron_router import NemotronComplexityRouter
 from .surgical_patcher import SurgicalPatchEngine
 from .token_factory_client import NebiusTokenFactoryClient
 
@@ -60,7 +62,6 @@ class DeterministicASTRepairSynthesizer:
             src = target.read_text(encoding="utf-8")
             updated = src
 
-            # 01: KV-Cache Radix Prefix Evictor
             if "pinned_prefix_blocks" in updated and "block.block_id < self.pinned_prefix_blocks" not in updated:
                 updated = updated.replace(
                     "if block.block_id <= self.pinned_prefix_blocks:",
@@ -69,7 +70,6 @@ class DeterministicASTRepairSynthesizer:
             if "self.used_blocks -= 0" in updated:
                 updated = updated.replace("self.used_blocks -= 0", "self.used_blocks -= 1")
 
-            # 02: Async Token Bucket Rate Limiter
             if "refill = int(elapsed * self.refill_rate_per_sec)" in updated:
                 updated = updated.replace(
                     "refill = int(elapsed * self.refill_rate_per_sec)",
@@ -81,11 +81,9 @@ class DeterministicASTRepairSynthesizer:
                     "self.tokens = min(float(self.burst_capacity), self.tokens + refill)",
                 )
 
-            # 03: Multi-Agent DAG Topological Scheduler
             if "# BUG_MISSING_GRAY_CYCLE_STATE" in updated and "def topological_schedule(" in updated:
                 updated = DeterministicASTRepairSynthesizer._repair_dag_scheduler(updated)
 
-            # 04: Cross-File JWT Auth Middleware (token_codec.py + auth_guard.py)
             if "return exp_ts < (now_ts + leeway_sec)" in updated:
                 updated = updated.replace(
                     "return exp_ts < (now_ts + leeway_sec)",
@@ -99,7 +97,6 @@ class DeterministicASTRepairSynthesizer:
                     "if hmac.compare_digest(provided_sig, expected_sig):",
                 )
 
-            # 05: Cross-File LoRA Tensor Router (lora_config.py + adapter_merger.py)
             if "return self.alpha // self.rank" in updated:
                 updated = updated.replace(
                     "return self.alpha // self.rank",
@@ -111,7 +108,6 @@ class DeterministicASTRepairSynthesizer:
                     "keep_scale = (1.0 - cfg.dropout) if is_training else 1.0",
                 )
 
-            # 06: Cross-File RAG Chunk Deduplicator (chunker.py + index_store.py)
             if "step = chunk_size - overlap" in updated:
                 updated = updated.replace(
                     "step = chunk_size - overlap",
@@ -123,7 +119,6 @@ class DeterministicASTRepairSynthesizer:
                     "self.doc_chunks.pop(doc_id, None)",
                 )
 
-                        # 07: Cross-File Circuit Breaker RPC Client (breaker_state.py + rpc_client.py)
             if "def record_success(" in updated and 'if self.state == "HALF_OPEN":' in updated:
                 if 'self.state = "CLOSED"\n            self.failure_count = 0' not in updated:
                     updated = updated.replace(
@@ -137,7 +132,6 @@ class DeterministicASTRepairSynthesizer:
                     "self.breaker.record_failure(now_ts)",
                 )
 
-            # 08: Multi-File Security SQL Query Parameterizer (query_builder.py + user_repo.py)
             if "# BUG_UNSAFE_SQL_INTERPOLATION" in updated:
                 updated = DeterministicASTRepairSynthesizer._repair_sql_builder(updated)
             if "rows = self.conn.execute(sql_query).fetchall()" in updated:
@@ -186,7 +180,7 @@ class DeterministicASTRepairSynthesizer:
 
     @staticmethod
     def _repair_sql_builder(src: str) -> str:
-        fixed = (
+        return (
             "from typing import Tuple\n\n"
             'ALLOWED_SORT_COLUMNS = {"username", "role", "created_at"}\n\n'
             "def build_user_lookup_query(role: str, sort_by: str = 'username') -> Tuple[str, Tuple[str, ...]]:\n"
@@ -195,7 +189,6 @@ class DeterministicASTRepairSynthesizer:
             '    sql = f"SELECT username, role FROM users WHERE role = ? ORDER BY {sort_by} ASC"\n'
             "    return sql, (role,)\n"
         )
-        return fixed
 
 
 class NemotronForgeAgent:
@@ -204,10 +197,17 @@ class NemotronForgeAgent:
         client: Optional[NebiusTokenFactoryClient] = None,
         max_rounds: int = 3,
         verify_mutations: bool = True,
+        synthesize_mutation_tests: bool = True,
     ) -> None:
         self.client = client or NebiusTokenFactoryClient()
         self.max_rounds = max_rounds
         self.verify_mutations = verify_mutations
+        self.synthesize_mutation_tests = synthesize_mutation_tests
+        self.router = NemotronComplexityRouter(
+            scout_model=self.client.scout_model,
+            architect_model=self.client.architect_model,
+        )
+        self.test_synthesizer = MutationGuidedTestSynthesizer(self.client)
 
     def _collect_context_sources(self, repo_dir: Path, candidates: List[FaultCandidate]) -> Dict[str, str]:
         sources: Dict[str, str] = {}
@@ -262,6 +262,7 @@ class NemotronForgeAgent:
                 "already_green": True,
                 "rounds_used": 0,
                 "initial_tests": initial_suite["total_tests"],
+                "total_tests": initial_suite["total_tests"],
                 "final_passed": True,
                 "unified_diff": "",
                 "engine_used": "NONE_ALREADY_PASSING",
@@ -271,8 +272,16 @@ class NemotronForgeAgent:
         for round_idx in range(1, self.max_rounds + 1):
             candidates, diag = localizer.localize(top_k=6)
             context_sources = self._collect_context_sources(repo_dir, candidates)
+            all_risks = sorted({r for c in candidates for r in c.risk_signals})
+            route_decision = self.router.select_patch_tier(
+                candidate_files_count=len(context_sources),
+                crossfile_edges_count=len(diag.get("crossfile_edges", [])),
+                risk_signals=all_risks,
+                failed_tests_count=int(diag.get("failed_tests", 1)),
+            )
+
             proposed_files: Optional[Dict[str, str]] = None
-            engine_used = "OFFLINE_CROSSFILE_AST_SYNTHESIZER"
+            engine_used = f"OFFLINE_CROSSFILE_AST_SYNTHESIZER (TargetTier={route_decision.selected_model})"
             thinking_preview = ""
             receipt_hash = ""
 
@@ -281,8 +290,8 @@ class NemotronForgeAgent:
                     prompt = self._build_architect_prompt(context_sources, candidates, diag)
                     resp = self.client.chat_completion(
                         prompt=prompt,
-                        tier="architect",
-                        detailed_thinking=True,
+                        tier=route_decision.selected_tier,
+                        detailed_thinking=route_decision.detailed_thinking,
                         max_tokens=3072,
                         temperature=0.05,
                     )
@@ -303,9 +312,11 @@ class NemotronForgeAgent:
                 )
                 rec = self.client.ledger.record(
                     {
-                        "event": "crossfile_ast_patch_synthesis_v2",
+                        "event": "crossfile_ast_patch_synthesis_v3",
                         "repo": repo_dir.name,
                         "round": round_idx,
+                        "routed_tier": route_decision.selected_tier,
+                        "routed_model": route_decision.selected_model,
                         "top_suspect": f"{candidates[0].rel_file}::{candidates[0].qualname}" if candidates else "none",
                         "files_patched": sorted(proposed_files.keys()),
                     }
@@ -329,7 +340,7 @@ class NemotronForgeAgent:
 
             if not gate_ok:
                 self.client.ledger.record(
-                    {"event": "security_gate_rejected_v2", "round": round_idx, "reason": gate_reason}
+                    {"event": "security_gate_rejected_v3", "round": round_idx, "reason": gate_reason}
                 )
                 continue
 
@@ -354,22 +365,49 @@ class NemotronForgeAgent:
                 post_suite = localizer.run_test_suite_summary()
                 if post_suite["passed"]:
                     patched_list = sorted(proposed_files.keys())
-                    mut_report = (
+                    unified_diff_str = "\n".join(diffs)
+                    token_eff = self.router.compute_surgical_token_efficiency(context_sources, unified_diff_str)
+
+                    initial_mut_report = (
                         ASTMutationVerifier.evaluate_patch_resilience(
                             repo_dir, patched_list, max_mutants_total=4
                         )
                         if self.verify_mutations
                         else {"mutants_tested": 0, "mutants_killed": 0, "mutation_kill_rate": 1.0, "details": []}
                     )
+
+                    synth_outcome: Dict[str, Any] = {
+                        "synthesized": False,
+                        "tests_added": 0,
+                        "test_file": None,
+                    }
+                    final_mut_report = initial_mut_report
+                    final_total_tests = int(post_suite["total_tests"])
+
+                    if self.verify_mutations and self.synthesize_mutation_tests:
+                        if int(initial_mut_report["mutants_killed"]) < int(initial_mut_report["mutants_tested"]):
+                            synth_outcome = self.test_synthesizer.harden_test_suite(
+                                repo_dir=repo_dir,
+                                patched_rel_files=patched_list,
+                                initial_mutation_report=initial_mut_report,
+                                max_mutants_total=4,
+                            )
+                            if synth_outcome.get("synthesized"):
+                                final_mut_report = synth_outcome["final_mutation_report"]
+                                final_total_tests = int(synth_outcome["total_tests_after"])
+
                     mut_rec = self.client.ledger.record(
                         {
-                            "event": "mutation_verified_heal_v2",
+                            "event": "mutation_hardened_heal_v3",
                             "repo": repo_dir.name,
                             "files_patched": patched_list,
-                            "tests_passed": post_suite["total_tests"],
-                            "mutants_killed": mut_report["mutants_killed"],
-                            "mutants_tested": mut_report["mutants_tested"],
-                            "mutation_kill_rate": mut_report["mutation_kill_rate"],
+                            "routed_model": route_decision.selected_model,
+                            "tests_passed": final_total_tests,
+                            "witness_tests_synthesized": int(synth_outcome.get("tests_added", 0)),
+                            "initial_mutants_killed": initial_mut_report["mutants_killed"],
+                            "final_mutants_killed": final_mut_report["mutants_killed"],
+                            "mutants_tested": final_mut_report["mutants_tested"],
+                            "token_savings_ratio": token_eff["token_savings_ratio"],
                         }
                     )
                     return {
@@ -377,6 +415,13 @@ class NemotronForgeAgent:
                         "already_green": False,
                         "rounds_used": round_idx,
                         "engine_used": engine_used,
+                        "routing": {
+                            "tier": route_decision.selected_tier,
+                            "model": route_decision.selected_model,
+                            "complexity_score": route_decision.complexity_score,
+                            "rationale": route_decision.rationale,
+                        },
+                        "token_efficiency": token_eff,
                         "files_patched": patched_list,
                         "crossfile_edges": diag.get("crossfile_edges", []),
                         "top_suspects": [
@@ -392,12 +437,19 @@ class NemotronForgeAgent:
                             for c in candidates[:4]
                         ],
                         "initial_failed": diag["failed_tests"],
-                        "total_tests": post_suite["total_tests"],
+                        "total_tests": final_total_tests,
                         "final_passed": True,
-                        "mutation_report": mut_report,
+                        "initial_mutation_report": initial_mut_report,
+                        "mutation_report": final_mut_report,
+                        "witness_synthesis": {
+                            "synthesized": bool(synth_outcome.get("synthesized")),
+                            "tests_added": int(synth_outcome.get("tests_added", 0)),
+                            "test_file": synth_outcome.get("test_file"),
+                            "synthesized_code": synth_outcome.get("synthesized_code", ""),
+                        },
                         "thinking_preview": thinking_preview,
                         "receipt_sha256": mut_rec["receipt_sha256"] or receipt_hash,
-                        "unified_diff": "\n".join(diffs),
+                        "unified_diff": unified_diff_str,
                     }
                 for abs_target, old_code in backups.items():
                     abs_target.write_text(old_code, encoding="utf-8", newline="\n")

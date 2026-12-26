@@ -1,4 +1,4 @@
-# 8-Scenario Multi-File AI / Systems / Security Engineering Benchmark + AST Mutation Suite (V2.0).
+# 8-Scenario Multi-File SWE + Autonomous Mutation-Hardening Benchmark Suite (V3.0).
 from __future__ import annotations
 
 import shutil
@@ -20,7 +20,6 @@ def _write(base: Path, rel: str, lines: List[str]) -> None:
 def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
     scenarios: List[Path] = []
 
-    # 01: GPU KV-Cache Pinned Prefix Evictor
     s1 = root_dir / "01_kv_cache_radix_evictor"
     _write(s1, "src/kv_manager.py", [
         "from dataclasses import dataclass",
@@ -87,7 +86,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
     ])
     scenarios.append(s1)
 
-    # 02: Sub-Second Token Bucket Rate Limiter
     s2 = root_dir / "02_token_bucket_gateway"
     _write(s2, "src/rate_limiter.py", [
         "class NemotronTokenBucket:",
@@ -134,7 +132,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
     ])
     scenarios.append(s2)
 
-    # 03: Multi-Agent DAG Topological Scheduler
     s3 = root_dir / "03_dag_pipeline_scheduler"
     _write(s3, "src/dag_scheduler.py", [
         "from typing import Dict, List, Tuple",
@@ -176,7 +173,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
     ])
     scenarios.append(s3)
 
-    # 04: CROSS-FILE JWT Auth Middleware (token_codec.py + auth_guard.py)
     s4 = root_dir / "04_crossfile_jwt_auth_middleware"
     _write(s4, "src/token_codec.py", [
         "import hashlib",
@@ -186,7 +182,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
         '    return hmac.new(secret.encode("utf-8"), payload_str.encode("utf-8"), hashlib.sha256).hexdigest()',
         "",
         "def is_token_expired(exp_ts: float, now_ts: float, leeway_sec: float = 5.0) -> bool:",
-        "    # BUG: sign inverted on leeway! Token expiring at 100 with leeway 5 should be valid at now=103",
         "    return exp_ts < (now_ts + leeway_sec)",
     ])
     _write(s4, "src/auth_guard.py", [
@@ -194,7 +189,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
         "",
         "def verify_bearer_token(payload_str: str, provided_sig: str, exp_ts: float, now_ts: float, secret: str, leeway_sec: float = 5.0) -> bool:",
         "    expected_sig = compute_mac(payload_str, secret)",
-        "    # BUG: prefix slice truncation allows forged tokens matching only first 8 hex chars!",
         "    if provided_sig[:8] == expected_sig[:8]:",
         "        return not is_token_expired(exp_ts, now_ts, leeway_sec=leeway_sec)",
         "    return False",
@@ -220,7 +214,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
     ])
     scenarios.append(s4)
 
-    # 05: CROSS-FILE LoRA Tensor Adapter Router (lora_config.py + adapter_merger.py)
     s5 = root_dir / "05_crossfile_lora_tensor_router"
     _write(s5, "src/lora_config.py", [
         "from dataclasses import dataclass",
@@ -234,7 +227,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
         "    def scaling_factor(self) -> float:",
         "        if self.rank <= 0:",
         '            raise ValueError("rank must be positive")',
-        "        # BUG: floor division truncates alpha=4, rank=8 to 0 instead of 0.5!",
         "        return self.alpha // self.rank",
     ])
     _write(s5, "src/adapter_merger.py", [
@@ -245,7 +237,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
         "    if len(base_weights) != len(delta_weights):",
         '        raise ValueError("dimension mismatch")',
         "    scale = cfg.scaling_factor()",
-        "    # BUG: applies dropout attenuation even during deterministic eval inference!",
         "    keep_scale = 1.0 - cfg.dropout",
         "    return [round(b + d * scale * keep_scale, 6) for b, d in zip(base_weights, delta_weights)]",
     ])
@@ -272,7 +263,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
     ])
     scenarios.append(s5)
 
-    # 06: CROSS-FILE RAG Sliding-Window Chunker & Upsert Index (chunker.py + index_store.py)
     s6 = root_dir / "06_crossfile_rag_chunk_deduplicator"
     _write(s6, "src/chunker.py", [
         "from typing import List",
@@ -282,7 +272,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
         '        raise ValueError("chunk_size must be > 0")',
         "    if not text:",
         "        return []",
-        "    # BUG: if overlap >= chunk_size, step <= 0 causes non-terminating or backwards loop!",
         "    step = chunk_size - overlap",
         "    out: List[str] = []",
         "    idx = 0",
@@ -339,7 +328,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
     ])
     scenarios.append(s6)
 
-    # 07: CROSS-FILE Circuit Breaker RPC Client (breaker_state.py + rpc_client.py)
     s7 = root_dir / "07_crossfile_circuit_breaker_client"
     _write(s7, "src/breaker_state.py", [
         "class CircuitBreaker:",
@@ -419,7 +407,6 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
     ])
     scenarios.append(s7)
 
-    # 08: MULTI-FILE Security SQL Query Parameterizer (query_builder.py + user_repo.py)
     s8 = root_dir / "08_security_sql_query_parameterizer"
     _write(s8, "src/query_builder.py", [
         "def build_user_lookup_query(role: str, sort_by: str = 'username') -> str:",
@@ -474,15 +461,24 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
 def run_autonomous_benchmark(
     client: Optional[NebiusTokenFactoryClient] = None,
     verify_mutations: bool = True,
+    synthesize_mutation_tests: bool = True,
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
-    agent = NemotronForgeAgent(client=client, verify_mutations=verify_mutations)
-    tmp_root = Path(tempfile.mkdtemp(prefix="nforge_v2_bench_"))
+    agent = NemotronForgeAgent(
+        client=client,
+        verify_mutations=verify_mutations,
+        synthesize_mutation_tests=synthesize_mutation_tests,
+    )
+    tmp_root = Path(tempfile.mkdtemp(prefix="nforge_v3_bench_"))
     results: List[Dict[str, Any]] = []
     total_tests = 0
     healed_scenarios = 0
     mutants_tested_all = 0
+    initial_mutants_killed_all = 0
     mutants_killed_all = 0
+    synthesized_tests_all = 0
+    savings_ratios: List[float] = []
+    tier_counts: Dict[str, int] = {"scout": 0, "architect": 0}
 
     try:
         scenarios = materialize_benchmark_scenarios(tmp_root)
@@ -491,9 +487,21 @@ def run_autonomous_benchmark(
             total_tests += int(outcome.get("total_tests", 0))
             if outcome.get("healed") and outcome.get("final_passed"):
                 healed_scenarios += 1
+            init_mr = outcome.get("initial_mutation_report") or outcome.get("mutation_report") or {}
             mrep = outcome.get("mutation_report") or {}
+            wsyn = outcome.get("witness_synthesis") or {}
+            teff = outcome.get("token_efficiency") or {}
+            rt = outcome.get("routing") or {}
+
             mutants_tested_all += int(mrep.get("mutants_tested", 0))
+            initial_mutants_killed_all += int(init_mr.get("mutants_killed", 0))
             mutants_killed_all += int(mrep.get("mutants_killed", 0))
+            synthesized_tests_all += int(wsyn.get("tests_added", 0))
+            if "token_savings_ratio" in teff:
+                savings_ratios.append(float(teff["token_savings_ratio"]))
+            tier_key = str(rt.get("tier", "architect"))
+            tier_counts[tier_key] = tier_counts.get(tier_key, 0) + 1
+
             results.append(
                 {
                     "scenario": sc.name,
@@ -502,9 +510,13 @@ def run_autonomous_benchmark(
                     "files_patched": outcome.get("files_patched", []),
                     "total_tests": outcome.get("total_tests", 0),
                     "engine_used": outcome.get("engine_used", ""),
+                    "routing": rt,
+                    "token_efficiency": teff,
                     "crossfile_edges": outcome.get("crossfile_edges", []),
                     "top_suspects": outcome.get("top_suspects", []),
+                    "initial_mutation_report": init_mr,
                     "mutation_report": mrep,
+                    "witness_synthesis": wsyn,
                     "receipt_sha256": outcome.get("receipt_sha256", ""),
                     "unified_diff": outcome.get("unified_diff", ""),
                 }
@@ -514,15 +526,20 @@ def run_autonomous_benchmark(
 
     elapsed_s = round(time.perf_counter() - t0, 3)
     agg_mut_rate = round(mutants_killed_all / max(1, mutants_tested_all), 4) if mutants_tested_all else 1.0
+    avg_savings = round(sum(savings_ratios) / max(1, len(savings_ratios)), 4) if savings_ratios else 0.0
     return {
-        "version": "2.0.0",
+        "version": "3.0.0",
         "scenarios_total": len(results),
         "scenarios_healed": healed_scenarios,
         "total_unit_assertions_verified": total_tests,
+        "synthesized_witness_tests_total": synthesized_tests_all,
         "pass_rate": round(healed_scenarios / max(1, len(results)), 4),
         "mutants_tested_total": mutants_tested_all,
+        "initial_mutants_killed_total": initial_mutants_killed_all,
         "mutants_killed_total": mutants_killed_all,
         "aggregate_mutation_kill_rate": agg_mut_rate,
+        "average_surgical_token_savings": avg_savings,
+        "nemotron_tier_distribution": tier_counts,
         "elapsed_sec": elapsed_s,
         "results": results,
     }

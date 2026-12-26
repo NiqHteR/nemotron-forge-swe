@@ -1,4 +1,4 @@
-# Zero-Dependency Full-Stack JSON REST + Static Web Command Center Server (V2.0).
+# Zero-Dependency Full-Stack JSON REST + Static Web Command Center Server (V3.0).
 from __future__ import annotations
 
 import http.server
@@ -9,11 +9,12 @@ import socketserver
 import tempfile
 import urllib.parse
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
 from .autonomous_swe_agent import NemotronForgeAgent
 from .benchmark_suite import run_autonomous_benchmark
 from .compliance import ComplianceViolationError, NebiusComplianceGuard
+from .nemotron_router import NemotronComplexityRouter
 from .token_factory_client import NebiusTokenFactoryClient
 
 
@@ -68,13 +69,28 @@ def create_command_center_server(
                     {
                         "ok": True,
                         "mode": "LIVE_PYTHON_FULLSTACK_BACKEND",
-                        "version": "2.0.0",
+                        "version": "3.0.0",
                         "endpoint": client.base_url,
                         "api_key_present": bool(client.api_key),
                         "scout_model": client.scout_model,
                         "architect_model": client.architect_model,
                         "ledger_chain_valid": ok_chain,
                         "ledger_receipts": count,
+                    },
+                )
+                return
+
+            if parsed.path == "/api/router-profile":
+                client = NebiusTokenFactoryClient(ledger_path=ledger_path)
+                router = NemotronComplexityRouter(client.scout_model, client.architect_model)
+                d_fast = router.select_patch_tier(1, 0, [], 1)
+                d_deep = router.select_patch_tier(2, 2, ["raw_sql_fstring_interpolation"], 2)
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "scout_tier": d_fast.__dict__,
+                        "architect_tier": d_deep.__dict__,
                     },
                 )
                 return
@@ -142,7 +158,7 @@ def create_command_center_server(
 
             if parsed.path == "/api/run-benchmark":
                 client = NebiusTokenFactoryClient(ledger_path=ledger_path)
-                bench = run_autonomous_benchmark(client=client, verify_mutations=True)
+                bench = run_autonomous_benchmark(client=client, verify_mutations=True, synthesize_mutation_tests=True)
                 self._send_json(200, {"ok": True, "benchmark": bench})
                 return
 
@@ -163,7 +179,7 @@ def create_command_center_server(
                     (tmp_repo / "src" / Path(mod_name).name).write_text(src_code + "\n", encoding="utf-8")
                     (tmp_repo / "tests" / f"test_{Path(mod_name).name}").write_text(test_code + "\n", encoding="utf-8")
                     client = NebiusTokenFactoryClient(ledger_path=ledger_path)
-                    agent = NemotronForgeAgent(client=client, verify_mutations=True)
+                    agent = NemotronForgeAgent(client=client, verify_mutations=True, synthesize_mutation_tests=True)
                     outcome = agent.heal_repository(tmp_repo)
                     healed_code = (tmp_repo / "src" / Path(mod_name).name).read_text(encoding="utf-8")
                     self._send_json(200, {"ok": True, "healed_source": healed_code, "outcome": outcome})

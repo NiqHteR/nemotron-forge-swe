@@ -1,4 +1,4 @@
-# Automated AST Mutation Testing Verifier for Patched Repositories (V2.0).
+# Automated AST Mutation Testing Verifier for Patched Repositories (V3.0).
 from __future__ import annotations
 
 import ast
@@ -26,8 +26,6 @@ class ASTMutationVerifier:
             return []
 
         mutants: List[MutantSpec] = []
-
-        # Collect candidate AST node positions (lineno, col_offset, type)
         targets: List[Tuple[int, int, str]] = []
         for node in ast.walk(tree):
             if isinstance(node, ast.Compare) and len(node.ops) == 1:
@@ -39,7 +37,6 @@ class ASTMutationVerifier:
             elif isinstance(node, ast.Constant) and isinstance(node.value, bool):
                 targets.append((node.lineno, node.col_offset, f"bool:{node.value}"))
 
-        # Deduplicate and build single-point AST clones
         seen = set()
         for lineno, col, kind in targets:
             if len(mutants) >= max_mutants:

@@ -1,4 +1,4 @@
-# Cross-File AST Module Import & Function Call-Graph Propagation Engine (V2.0).
+# Cross-File AST Module Import & Function Call-Graph Propagation Engine (V3.0).
 from __future__ import annotations
 
 import ast
@@ -11,7 +11,7 @@ from typing import Dict, List, Set, Tuple
 class CrossFileGraphReport:
     module_to_relpath: Dict[str, str] = field(default_factory=dict)
     file_imports: Dict[str, List[str]] = field(default_factory=dict)
-    symbol_edges: List[Tuple[str, str]] = field(default_factory=list)  # (caller_file::fn, callee_file::fn)
+    symbol_edges: List[Tuple[str, str]] = field(default_factory=list)
 
     def neighbors_of_file(self, rel_file: str) -> Set[str]:
         out: Set[str] = set()
@@ -43,10 +43,7 @@ class CrossFileDependencyAnalyzer:
             trees[rel] = tree
 
             stem_parts = list(py_file.relative_to(repo_dir).with_suffix("").parts)
-            if stem_parts and stem_parts[0] == "src":
-                mod_dotted = ".".join(stem_parts[1:])
-            else:
-                mod_dotted = ".".join(stem_parts)
+            mod_dotted = ".".join(stem_parts[1:]) if (stem_parts and stem_parts[0] == "src") else ".".join(stem_parts)
             if mod_dotted.endswith(".__init__"):
                 mod_dotted = mod_dotted[: -len(".__init__")]
             if mod_dotted:
@@ -60,7 +57,7 @@ class CrossFileDependencyAnalyzer:
             defined_funcs[rel] = fns
 
         file_imports: Dict[str, List[str]] = {rel: [] for rel in trees}
-        imported_symbols: Dict[str, Dict[str, str]] = {rel: {} for rel in trees}  # rel -> {local_alias: target_rel}
+        imported_symbols: Dict[str, Dict[str, str]] = {rel: {} for rel in trees}
 
         for rel, tree in trees.items():
             imp_set: Set[str] = set()

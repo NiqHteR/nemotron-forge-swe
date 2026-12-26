@@ -1,7 +1,8 @@
-# Strict Hackathon Compliance Enforcer for Devpost Nebius AI Builder Hackathon.
+# Strict Hackathon Compliance & Secret-Hygiene Enforcer (V3.0).
 from __future__ import annotations
 
 import pathlib
+import re
 import urllib.parse
 from typing import Dict, List, Mapping
 
@@ -58,6 +59,12 @@ FORBIDDEN_CLOSED_MODEL_PREFIXES = (
     "claude-",
     "gemini-",
     "command-r",
+)
+
+SECRET_PATTERNS = (
+    re.compile(r"sk-[A-Za-z0-9]{24,}"),
+    re.compile(r"ghp_[A-Za-z0-9]{24,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{24,}"),
 )
 
 
@@ -141,6 +148,27 @@ class NebiusComplianceGuard:
                     )
 
     @staticmethod
+    def scan_for_leaked_secrets(repo_root: pathlib.Path) -> List[str]:
+        leaks: List[str] = []
+        for p in sorted(repo_root.rglob("*")):
+            if p.is_dir():
+                continue
+            rel = p.relative_to(repo_root).as_posix()
+            if rel.startswith(".git/") or "__pycache__" in rel or rel in {".env", ".nebius_env"}:
+                continue
+            if p.suffix.lower() in {".png", ".mp4", ".zip", ".pyc"}:
+                continue
+            try:
+                txt = p.read_text(encoding="utf-8", errors="ignore")
+                for pat in SECRET_PATTERNS:
+                    if pat.search(txt):
+                        leaks.append(rel)
+                        break
+            except OSError:
+                continue
+        return leaks
+
+    @staticmethod
     def audit_repository(repo_root: pathlib.Path) -> Dict[str, object]:
         issues: List[str] = []
         license_file = repo_root / "LICENSE"
@@ -161,7 +189,10 @@ class NebiusComplianceGuard:
             "README.md",
             ".gitignore",
             ".github/workflows/ci.yml",
+            ".github/workflows/pages.yml",
             "src/nemotron_forge/compliance.py",
+            "src/nemotron_forge/nemotron_router.py",
+            "src/nemotron_forge/mutation_test_synthesizer.py",
             "src/nemotron_forge/token_factory_client.py",
             "src/nemotron_forge/crossfile_dependency_graph.py",
             "src/nemotron_forge/ast_fault_localizer.py",
@@ -177,14 +208,15 @@ class NebiusComplianceGuard:
         if missing:
             issues.append(f"Eksik zorunlu dosyalar: {missing}")
 
-        if (repo_root / ".env").is_file():
-            gi = (repo_root / ".gitignore").read_text(encoding="utf-8", errors="ignore") if (repo_root / ".gitignore").is_file() else ""
-            if ".env" not in gi:
-                issues.append(".env dosyasi .gitignore icinde korunmuyor!")
+        leaks = NebiusComplianceGuard.scan_for_leaked_secrets(repo_root)
+        if leaks:
+            issues.append(f"Izlenen dosyalarda gizli anahtar izi saptandi: {leaks}")
 
         return {
             "passed": len(issues) == 0,
+            "version": "3.0.0",
             "osi_license": osi_license,
+            "secret_leaks": leaks,
             "missing_files": missing,
             "issues": issues,
         }

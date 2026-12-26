@@ -1,4 +1,4 @@
-name: Nemotron-Forge V2 Compliance, Mutation & Multi-File SWE CI
+name: Nemotron-Forge V3 Compliance, Mutation Synthesis & SWE Benchmark CI
 
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
         run: pip install -e .
       - name: Run Hackathon Compliance Audit (Apache-2.0 + Anti-Router + NVIDIA Nemotron Guard)
         run: nforge audit
-      - name: Run 36 Unit, Cross-File, Mutation & Live API Tests
-        run: python -m unittest discover -s tests -v
-      - name: Run 8-Scenario Multi-File Autonomous SWE + AST Mutation Benchmark
+      - name: Run 44 Unit, Cross-File, Mutation-Synthesis, Router & Live API Tests
+        run: python -B -m unittest discover -s tests -v
+      - name: Run 8-Scenario Multi-File SWE + Autonomous Mutation-Hardening Benchmark
         run: nforge bench

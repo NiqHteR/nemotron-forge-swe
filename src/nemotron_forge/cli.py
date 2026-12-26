@@ -1,4 +1,4 @@
-# Nemotron-Forge V2.0 CLI (`nforge`).
+# Nemotron-Forge V3.0 CLI (`nforge`).
 from __future__ import annotations
 
 import argparse
@@ -32,9 +32,28 @@ def cmd_audit(_args: argparse.Namespace) -> int:
 
 def cmd_bench(args: argparse.Namespace) -> int:
     client = NebiusTokenFactoryClient()
-    res = run_autonomous_benchmark(client=client, verify_mutations=not args.no_mutation)
+    res = run_autonomous_benchmark(
+        client=client,
+        verify_mutations=not args.no_mutation,
+        synthesize_mutation_tests=not args.no_test_synth,
+    )
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0 if res["scenarios_healed"] == res["scenarios_total"] else 1
+
+
+def cmd_live_verify(_args: argparse.Namespace) -> int:
+    repo = _repo_root()
+    client = NebiusTokenFactoryClient(ledger_path=repo / "receipts" / "nebius_provenance_ledger.jsonl")
+    doc = client.verify_connection_and_discover()
+    if not doc.get("live_authenticated"):
+        print(json.dumps({"ok": False, "reason": "NEBIUS_API_KEY aktif degil veya dogrulanamadi", "doctor": doc}, indent=2, ensure_ascii=False))
+        return 2
+    bench = run_autonomous_benchmark(client=client, verify_mutations=True, synthesize_mutation_tests=True)
+    out_file = repo.parent / "reports" / "live_nebius_nemotron_proof.json"
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(json.dumps({"doctor": doc, "benchmark": bench}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps({"ok": True, "saved_proof": str(out_file), "scenarios_healed": bench["scenarios_healed"], "mutants_killed": bench["mutants_killed_total"]}, indent=2, ensure_ascii=False))
+    return 0
 
 
 def cmd_heal(args: argparse.Namespace) -> int:
@@ -42,7 +61,10 @@ def cmd_heal(args: argparse.Namespace) -> int:
     if not target.is_dir():
         print(f"Hata: Hedef repo klasoru bulunamadi: {target}", file=sys.stderr)
         return 2
-    agent = NemotronForgeAgent(verify_mutations=not args.no_mutation)
+    agent = NemotronForgeAgent(
+        verify_mutations=not args.no_mutation,
+        synthesize_mutation_tests=not args.no_test_synth,
+    )
     outcome = agent.heal_repository(target)
     print(json.dumps(outcome, indent=2, ensure_ascii=False))
     return 0 if outcome.get("healed") else 1
@@ -50,7 +72,7 @@ def cmd_heal(args: argparse.Namespace) -> int:
 
 def cmd_serve(args: argparse.Namespace) -> int:
     httpd = create_command_center_server(_repo_root(), host=args.host, port=args.port)
-    print(f"[Nemotron-Forge V2 Full-Stack Command Center] http://{args.host}:{args.port} aktif (Ctrl+C ile durdur)")
+    print(f"[Nemotron-Forge V3 Full-Stack Command Center] http://{args.host}:{args.port} aktif (Ctrl+C ile durdur)")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -63,23 +85,28 @@ def cmd_serve(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nforge",
-        description="Nemotron-Forge V2.0: Direct Nebius Token Factory & NVIDIA Nemotron Multi-File Autonomous SWE Agent",
+        description="Nemotron-Forge V3.0: Direct Nebius Token Factory & NVIDIA Nemotron Autonomous SWE Agent",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_doc = sub.add_parser("doctor", help="Verify direct Nebius Token Factory API & NVIDIA Nemotron catalog")
     p_doc.set_defaults(func=cmd_doctor)
 
-    p_aud = sub.add_parser("audit", help="Run OSI Apache-2.0 & anti-router hackathon compliance audit")
+    p_aud = sub.add_parser("audit", help="Run OSI Apache-2.0, anti-router & secret-hygiene compliance audit")
     p_aud.set_defaults(func=cmd_audit)
 
-    p_ben = sub.add_parser("bench", help="Run 8-scenario multi-file SWE + AST mutation benchmark")
-    p_ben.add_argument("--no-mutation", action="store_true", help="Skip post-patch AST mutation testing")
+    p_ben = sub.add_parser("bench", help="Run 8-scenario multi-file SWE + autonomous mutation-hardening benchmark")
+    p_ben.add_argument("--no-mutation", action="store_true", help="Skip AST mutation verification")
+    p_ben.add_argument("--no-test-synth", action="store_true", help="Skip autonomous witness test synthesis")
     p_ben.set_defaults(func=cmd_bench)
 
-    p_heal = sub.add_parser("heal", help="Autonomously localize, repair, and mutation-test a Python repo")
+    p_lv = sub.add_parser("live-verify", help="Execute live Nebius Token Factory NVIDIA Nemotron proof benchmark")
+    p_lv.set_defaults(func=cmd_live_verify)
+
+    p_heal = sub.add_parser("heal", help="Autonomously localize, repair, and mutation-harden a Python repo")
     p_heal.add_argument("--repo", required=True, help="Path to target Python repository")
-    p_heal.add_argument("--no-mutation", action="store_true", help="Skip post-patch AST mutation testing")
+    p_heal.add_argument("--no-mutation", action="store_true", help="Skip AST mutation verification")
+    p_heal.add_argument("--no-test-synth", action="store_true", help="Skip autonomous witness test synthesis")
     p_heal.set_defaults(func=cmd_heal)
 
     p_srv = sub.add_parser("serve", help="Start live Full-Stack REST + Web Command Center")

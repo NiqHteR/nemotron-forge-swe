@@ -23,7 +23,6 @@ class SurgicalPatchEngine:
             if search_block in updated:
                 updated = updated.replace(search_block, replace_block, 1)
                 continue
-            # Whitespace-normalized line fallback if trailing spaces differed
             orig_lines = updated.splitlines()
             srch_lines = search_block.splitlines()
             matched_at = -1
@@ -56,7 +55,6 @@ class SurgicalPatchEngine:
         if not raw_text or not raw_text.strip():
             return None
 
-        # Format A: ### FILE: path + <<<<<<< SEARCH / ======= / >>>>>>> REPLACE blocks
         matches = list(cls.FENCED_FILE_BLOCK_RE.finditer(raw_text))
         if matches:
             grouped: Dict[str, List[Tuple[str, str]]] = {}
@@ -73,7 +71,6 @@ class SurgicalPatchEngine:
             except SurgicalPatchError:
                 pass
 
-        # Format B: JSON {"patches": [{"file": "...", "search": "...", "replace": "..."}]} or {"files": {...}}
         cleaned = raw_text.strip()
         fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
         if fence:
