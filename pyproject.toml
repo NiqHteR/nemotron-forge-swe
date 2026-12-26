@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nemotron-forge-swe"
-version = "3.0.0"
-description = "Cross-File AST & Mutation-Hardened Autonomous Software Engineering Agent powered directly by Nebius Token Factory & Open-Weight NVIDIA Nemotron Models"
+version = "4.2.0"
+description = "MCP-Native Cross-File AST & Mutation-Hardened Autonomous Software Engineering Agent powered directly by Nebius Token Factory & Open-Weight NVIDIA Nemotron Models"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
 authors = [
   {name = "Erkan Yabanoglu"}
 ]
-keywords = ["nebius", "token-factory", "nvidia", "nemotron", "autonomous-swe-agent", "mutation-testing", "test-synthesis"]
+keywords = ["nebius", "token-factory", "nvidia", "nemotron", "mcp", "autonomous-swe-agent", "mutation-testing"]
 dependencies = []
 
 [project.optional-dependencies]

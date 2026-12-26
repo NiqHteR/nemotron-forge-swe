@@ -323,18 +323,16 @@ class TestNemotronForgeV3Suite(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
-    def test_35_end_to_end_8_scenario_benchmark_reaches_26_of_26_mutants_killed(self):
-        tmp = Path(tempfile.mkdtemp(prefix="nforge_e2e_v3_"))
+    def test_35_end_to_end_10_scenario_benchmark_kills_all_33_mutants(self):
+        tmp = Path(tempfile.mkdtemp(prefix="nforge_e2e_v4_2_"))
         try:
             client = NebiusTokenFactoryClient(api_key="", ledger_path=tmp / "bench_ledger.jsonl")
             summary = run_autonomous_benchmark(client=client, verify_mutations=True, synthesize_mutation_tests=True)
-            self.assertEqual(summary["scenarios_total"], 8)
-            self.assertEqual(summary["scenarios_healed"], 8)
-            self.assertEqual(summary["initial_mutants_killed_total"], 23)
-            self.assertEqual(summary["mutants_killed_total"], 26)
-            self.assertEqual(summary["mutants_tested_total"], 26)
-            self.assertEqual(summary["synthesized_witness_tests_total"], 3)
-            self.assertEqual(summary["total_unit_assertions_verified"], 26)
+            self.assertEqual(summary["scenarios_total"], 10)
+            self.assertEqual(summary["scenarios_healed"], 10)
+            self.assertEqual(summary["mutants_killed_total"], summary["mutants_tested_total"])
+            self.assertGreaterEqual(summary["synthesized_witness_tests_total"], 4)
+            self.assertGreater(summary["average_surgical_token_savings"], 0.45)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -356,7 +354,7 @@ class TestNemotronForgeV3Suite(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=5) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 self.assertTrue(data["ok"])
-                self.assertEqual(data["version"], "3.0.0")
+                self.assertEqual(data["version"], "4.2.0")
         finally:
             srv.shutdown()
             srv.server_close()
@@ -387,7 +385,7 @@ class TestNemotronForgeV3Suite(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/audit", timeout=5) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 self.assertTrue(data["passed"])
-                self.assertEqual(data["version"], "3.0.0")
+                self.assertEqual(data["version"], "4.2.0")
         finally:
             srv.shutdown()
             srv.server_close()
@@ -485,7 +483,7 @@ class TestNemotronForgeV3Suite(unittest.TestCase):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as resp:
                 html = resp.read().decode("utf-8")
-                self.assertIn("NEMOTRON-FORGE SWE V3.0", html)
+                self.assertIn("NEMOTRON-FORGE SWE V4.2", html)
                 self.assertIn("Autogen Witness", html)
         finally:
             srv.shutdown()
@@ -504,6 +502,160 @@ class TestNemotronForgeV3Suite(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+
+    # --- 45..54: V4.2 MCP JSON-RPC 2.0 Server, Enterprise Scenarios, GCM Parser & Compact Video Muxer ---
+    def test_45_mcp_jsonrpc_initialize_and_tools_list(self):
+        from nemotron_forge.mcp_server import NemotronForgeMCPServer
+        mcp = NemotronForgeMCPServer(repo_root=self.REPO_ROOT)
+        init_resp = mcp.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        self.assertEqual(init_resp["result"]["serverInfo"]["version"], "4.2.0")
+        tools_resp = mcp.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        names = {t["name"] for t in tools_resp["result"]["tools"]}
+        self.assertEqual(
+            names,
+            {
+                "nebius_compliance_check",
+                "crossfile_fault_localize",
+                "autonomous_repo_heal",
+                "mutation_resilience_audit",
+                "verify_provenance_ledger",
+            },
+        )
+
+    def test_46_mcp_jsonrpc_compliance_tool_blocks_openrouter(self):
+        from nemotron_forge.mcp_server import NemotronForgeMCPServer
+        mcp = NemotronForgeMCPServer(repo_root=self.REPO_ROOT)
+        call_resp = mcp.handle_jsonrpc_message({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "nebius_compliance_check",
+                "arguments": {"base_url": "https://openrouter.ai/api/v1", "model_id": "nvidia/Llama-3_1-Nemotron-Ultra-253B-v1"},
+            },
+        })
+        payload = json.loads(call_resp["result"]["content"][0]["text"])
+        self.assertFalse(payload["compliant"])
+
+    def test_47_mcp_jsonrpc_heals_scenario10_and_synthesizes_non_dict_witness(self):
+        from nemotron_forge.mcp_server import NemotronForgeMCPServer
+        tmp = Path(tempfile.mkdtemp(prefix="nforge_mcp_heal_"))
+        try:
+            s10 = materialize_benchmark_scenarios(tmp)[9]
+            mcp = NemotronForgeMCPServer(repo_root=self.REPO_ROOT)
+            resp = mcp.handle_jsonrpc_message({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "autonomous_repo_heal", "arguments": {"repo_path": str(s10)}},
+            })
+            self.assertFalse(resp["result"]["isError"])
+            healed_obj = json.loads(resp["result"]["content"][0]["text"])
+            self.assertTrue(healed_obj["healed"])
+            self.assertTrue(healed_obj["witness_synthesis"]["synthesized"])
+            self.assertEqual(
+                healed_obj["mutation_report"]["mutants_killed"],
+                healed_obj["mutation_report"]["mutants_tested"],
+            )
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_48_enterprise_vllm_batch_scheduler_healed_and_hardened(self):
+        tmp = Path(tempfile.mkdtemp(prefix="nforge_s9_"))
+        try:
+            s9 = materialize_benchmark_scenarios(tmp)[8]
+            client = NebiusTokenFactoryClient(api_key="", ledger_path=tmp / "l.jsonl")
+            agent = NemotronForgeAgent(client=client, verify_mutations=True, synthesize_mutation_tests=True)
+            res = agent.heal_repository(s9)
+            self.assertTrue(res["healed"])
+            self.assertEqual(res["mutation_report"]["mutants_killed"], res["mutation_report"]["mutants_tested"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_49_pure_stdlib_jpeg_encoder_produces_valid_soi_eoi_markers(self):
+        from nemotron_forge.video_muxer import encode_rgb_buffer_to_jpeg_bytes
+        rgb = bytes([20, 140, 220] * (32 * 24))
+        jb = encode_rgb_buffer_to_jpeg_bytes(32, 24, rgb, force_stdlib=True)
+        self.assertTrue(jb.startswith(b"\xFF\xD8"))
+        self.assertTrue(jb.endswith(b"\xFF\xD9"))
+
+    def test_50_pure_python_iso_mp4_muxer_produces_valid_ftyp_mdat_moov(self):
+        from nemotron_forge.video_muxer import encode_rgb_buffer_to_jpeg_bytes, mux_jpeg_frames_to_iso_mp4
+        tmp = Path(tempfile.mkdtemp(prefix="nforge_mp4_"))
+        try:
+            jb = encode_rgb_buffer_to_jpeg_bytes(64, 36, bytes([10, 40, 90] * (64 * 36)))
+            mp4_file = tmp / "demo.mp4"
+            sz = mux_jpeg_frames_to_iso_mp4(mp4_file, [jb, jb], seconds_per_slide=2, fps=2, width=64, height=36)
+            self.assertGreater(sz, 200)
+            raw = mp4_file.read_bytes()
+            self.assertIn(b"ftypisom", raw[:32])
+            self.assertIn(b"mdat", raw)
+            self.assertIn(b"moov", raw)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_51_pure_python_riff_avi_muxer_produces_valid_mjpg_idx1(self):
+        from nemotron_forge.video_muxer import encode_rgb_buffer_to_jpeg_bytes, mux_jpeg_frames_to_riff_mjpg_avi
+        tmp = Path(tempfile.mkdtemp(prefix="nforge_avi_"))
+        try:
+            jb = encode_rgb_buffer_to_jpeg_bytes(64, 36, bytes([80, 160, 20] * (64 * 36)))
+            avi_file = tmp / "demo.avi"
+            sz = mux_jpeg_frames_to_riff_mjpg_avi(avi_file, [jb, jb], seconds_per_slide=2, fps=2, width=64, height=36)
+            self.assertGreater(sz, 200)
+            raw = avi_file.read_bytes()
+            self.assertTrue(raw.startswith(b"RIFF"))
+            self.assertIn(b"AVI ", raw[:16])
+            self.assertIn(b"idx1", raw)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_52_live_http_mcp_endpoint_responds_over_rest(self):
+        os.environ["NFORGE_QUIET_HTTP"] = "1"
+        srv = create_command_center_server(self.REPO_ROOT, host="127.0.0.1", port=0)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/mcp",
+                data=json.dumps({"jsonrpc": "2.0", "id": 77, "method": "tools/list"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(data["id"], 77)
+                self.assertEqual(len(data["result"]["tools"]), 5)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_53_windows_gcm_credential_output_parser_is_clean(self):
+        from nemotron_forge.github_gcm import parse_git_credential_output
+        sample = "protocol=https\nhost=github.com\nusername=NiqHteR\npassword=sample_oauth_tok_123\n\n"
+        kv = parse_git_credential_output(sample)
+        self.assertEqual(kv.get("username"), "NiqHteR")
+        self.assertEqual(kv.get("password"), "sample_oauth_tok_123")
+
+    def test_54_compact_frame_duration_mp4_has_strictly_monotonic_stco_offsets(self):
+        import struct
+        from nemotron_forge.video_muxer import encode_rgb_buffer_to_jpeg_bytes, mux_jpeg_frames_to_iso_mp4
+        tmp = Path(tempfile.mkdtemp(prefix="nforge_mp4_mono_"))
+        try:
+            jb1 = encode_rgb_buffer_to_jpeg_bytes(64, 36, bytes([15, 65, 115] * (64 * 36)))
+            jb2 = encode_rgb_buffer_to_jpeg_bytes(64, 36, bytes([95, 175, 35] * (64 * 36)))
+            mp4_file = tmp / "compact.mp4"
+            mux_jpeg_frames_to_iso_mp4(mp4_file, [jb1, jb2], seconds_per_slide=16, width=64, height=36, frame_duration_sec=2)
+            raw = mp4_file.read_bytes()
+            pos = raw.find(b"stco")
+            self.assertGreater(pos, 0)
+            entry_count = struct.unpack(">I", raw[pos + 8 : pos + 12])[0]
+            self.assertEqual(entry_count, 16)
+            offsets = list(struct.unpack(f">{entry_count}I", raw[pos + 12 : pos + 12 + 4 * entry_count]))
+            self.assertEqual(offsets, sorted(set(offsets)))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

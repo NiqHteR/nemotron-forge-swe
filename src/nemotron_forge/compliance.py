@@ -1,4 +1,4 @@
-# Strict Hackathon Compliance & Secret-Hygiene Enforcer (V3.0).
+# Strict Hackathon Compliance & Secret-Hygiene Enforcer (V4.2).
 from __future__ import annotations
 
 import pathlib
@@ -43,14 +43,6 @@ FORBIDDEN_PROXY_HEADERS = (
     "x-helicone-",
 )
 
-DEFAULT_NVIDIA_NEMOTRON_MODELS = (
-    "nvidia/Llama-3_1-Nemotron-Ultra-253B-v1",
-    "nvidia/Llama-3_3-Nemotron-Super-49B-v1",
-    "nvidia/Llama-3.1-Nemotron-70B-Instruct-HF",
-    "nvidia/Llama-3_1-Nemotron-Nano-8B-v1",
-    "nvidia/Nemotron-4-340B-Instruct",
-)
-
 FORBIDDEN_CLOSED_MODEL_PREFIXES = (
     "gpt-3.5",
     "gpt-4",
@@ -64,6 +56,7 @@ FORBIDDEN_CLOSED_MODEL_PREFIXES = (
 SECRET_PATTERNS = (
     re.compile(r"sk-[A-Za-z0-9]{24,}"),
     re.compile(r"ghp_[A-Za-z0-9]{24,}"),
+    re.compile(r"gho_[A-Za-z0-9]{24,}"),
     re.compile(r"github_pat_[A-Za-z0-9_]{24,}"),
 )
 
@@ -154,9 +147,9 @@ class NebiusComplianceGuard:
             if p.is_dir():
                 continue
             rel = p.relative_to(repo_root).as_posix()
-            if rel.startswith(".git/") or "__pycache__" in rel or rel in {".env", ".nebius_env"}:
+            if rel.startswith(".git/") or "__pycache__" in rel or rel in {".env", ".nebius_env", ".github_env"}:
                 continue
-            if p.suffix.lower() in {".png", ".mp4", ".zip", ".pyc"}:
+            if p.suffix.lower() in {".png", ".mp4", ".avi", ".zip", ".pyc"}:
                 continue
             try:
                 txt = p.read_text(encoding="utf-8", errors="ignore")
@@ -188,9 +181,13 @@ class NebiusComplianceGuard:
             "pyproject.toml",
             "README.md",
             ".gitignore",
+            "mcp_config.example.json",
             ".github/workflows/ci.yml",
             ".github/workflows/pages.yml",
             "src/nemotron_forge/compliance.py",
+            "src/nemotron_forge/mcp_server.py",
+            "src/nemotron_forge/github_gcm.py",
+            "src/nemotron_forge/video_muxer.py",
             "src/nemotron_forge/nemotron_router.py",
             "src/nemotron_forge/mutation_test_synthesizer.py",
             "src/nemotron_forge/token_factory_client.py",
@@ -214,7 +211,7 @@ class NebiusComplianceGuard:
 
         return {
             "passed": len(issues) == 0,
-            "version": "3.0.0",
+            "version": "4.2.0",
             "osi_license": osi_license,
             "secret_leaks": leaks,
             "missing_files": missing,

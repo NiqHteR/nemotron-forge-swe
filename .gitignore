@@ -1,6 +1,7 @@
 # Secrets & API Keys (NEVER commit)
 .env
 .nebius_env
+.github_env
 *.key
 *.pem
 

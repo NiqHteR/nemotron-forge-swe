@@ -1,4 +1,4 @@
-# 8-Scenario Multi-File SWE + Autonomous Mutation-Hardening Benchmark Suite (V3.0).
+# 8-Scenario Multi-File SWE + Autonomous Mutation-Hardening Benchmark Suite (V4.2).
 from __future__ import annotations
 
 import shutil
@@ -455,6 +455,126 @@ def materialize_benchmark_scenarios(root_dir: Path) -> List[Path]:
     ])
     scenarios.append(s8)
 
+    # 09: Enterprise vLLM Continuous Batch Scheduler
+    s9 = root_dir / "09_enterprise_vllm_batch_scheduler"
+    _write(s9, "src/vllm_scheduler.py", [
+        "from dataclasses import dataclass",
+        "from typing import Dict, List",
+        "",
+        "@dataclass",
+        "class BatchRequest:",
+        "    req_id: str",
+        "    prompt_tokens: int",
+        "    decode_tokens: int",
+        "    arrival_step: int",
+        "",
+        "class ContinuousBatchScheduler:",
+        "    def __init__(self, max_batch_tokens: int = 512, max_sequences: int = 8, max_wait_steps: int = 4) -> None:",
+        "        self.max_batch_tokens = max_batch_tokens",
+        "        self.max_sequences = max_sequences",
+        "        self.max_wait_steps = max_wait_steps",
+        "        self.queue: List[BatchRequest] = []",
+        "        self.completed_batches: int = 0",
+        "        self.telemetry: Dict[str, int] = {'scheduled': 0, 'tokens_reserved': 0}",
+        "",
+        "    def enqueue(self, req: BatchRequest) -> None:",
+        "        self.queue.append(req)",
+        "",
+        "    def schedule_step(self, current_step: int) -> List[str]:",
+        "        if not self.queue:",
+        "            return []",
+        "        self.queue.sort(key=lambda r: (r.prompt_tokens, r.arrival_step))",
+        "        selected: List[str] = []",
+        "        remaining: List[BatchRequest] = []",
+        "        used_tokens = 0",
+        "        for req in self.queue:",
+        "            cost = req.prompt_tokens  # BUG_MISSING_DECODE_RESERVE",
+        "            if len(selected) < self.max_sequences and (used_tokens + cost) <= self.max_batch_tokens:",
+        "                selected.append(req.req_id)",
+        "                used_tokens += cost",
+        "            else:",
+        "                remaining.append(req)",
+        "        self.queue = remaining",
+        "        if selected:",
+        "            self.completed_batches += 1",
+        "            self.telemetry['scheduled'] += len(selected)",
+        "            self.telemetry['tokens_reserved'] += used_tokens",
+        "        return selected",
+    ])
+    _write(s9, "tests/test_vllm_scheduler.py", [
+        "import unittest",
+        "from vllm_scheduler import BatchRequest, ContinuousBatchScheduler",
+        "",
+        "class TestContinuousBatchScheduler(unittest.TestCase):",
+        "    def test_decode_token_reserve_prevents_kv_oom_overflow(self):",
+        "        sched = ContinuousBatchScheduler(max_batch_tokens=120, max_sequences=4, max_wait_steps=5)",
+        "        sched.enqueue(BatchRequest('r1', prompt_tokens=70, decode_tokens=40, arrival_step=1))",
+        "        sched.enqueue(BatchRequest('r2', prompt_tokens=30, decode_tokens=20, arrival_step=1))",
+        "        picked = sched.schedule_step(current_step=2)",
+        "        self.assertEqual(picked, ['r2'])",
+        "",
+        "    def test_starved_long_prompt_preempts_short_newcomers(self):",
+        "        sched = ContinuousBatchScheduler(max_batch_tokens=200, max_sequences=1, max_wait_steps=4)",
+        "        sched.enqueue(BatchRequest('long_old', prompt_tokens=120, decode_tokens=30, arrival_step=1))",
+        "        sched.enqueue(BatchRequest('short_new', prompt_tokens=20, decode_tokens=10, arrival_step=5))",
+        "        picked = sched.schedule_step(current_step=5)",
+        "        self.assertEqual(picked, ['long_old'])",
+    ])
+    scenarios.append(s9)
+
+    # 10: Cross-File MCP JSON-RPC 2.0 Tool Dispatcher
+    s10 = root_dir / "10_crossfile_mcp_tool_dispatcher"
+    _write(s10, "src/mcp_schema.py", [
+        "from typing import Any, Dict, List",
+        "",
+        "def validate_tool_arguments(arguments: Dict[str, Any], required_keys: List[str]) -> bool:",
+        "    if not isinstance(arguments, dict):",
+        "        return False",
+        "    return True  # BUG_REQUIRED_FIELDS_SKIPPED",
+    ])
+    _write(s10, "src/mcp_router.py", [
+        "from typing import Any, Callable, Dict, List, Tuple",
+        "from mcp_schema import validate_tool_arguments",
+        "",
+        "class MCPToolRouter:",
+        "    def __init__(self) -> None:",
+        "        self.registry: Dict[str, Tuple[List[str], Callable[[Dict[str, Any]], Any]]] = {}",
+        "",
+        "    def register(self, name: str, required_keys: List[str], handler: Callable[[Dict[str, Any]], Any]) -> None:",
+        "        self.registry[name] = (required_keys, handler)",
+        "",
+        "    def dispatch(self, req_id: int, tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:",
+        "        if tool_name not in self.registry:",
+        '            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": "Tool not found"}}',
+        "        req_keys, fn = self.registry[tool_name]",
+        "        if not validate_tool_arguments(arguments, req_keys):",
+        '            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": "Invalid params"}}',
+        '        return {"jsonrpc": "2.0", "id": req_id, "result": fn(arguments)}',
+    ])
+    _write(s10, "tests/test_mcp_dispatcher.py", [
+        "import unittest",
+        "from mcp_router import MCPToolRouter",
+        "",
+        "class TestCrossFileMCPDispatcher(unittest.TestCase):",
+        "    def setUp(self):",
+        "        self.router = MCPToolRouter()",
+        "        self.router.register('heal', ['repo_path', 'tier'], lambda a: a['repo_path'] + ':' + a['tier'])",
+        "",
+        "    def test_valid_invocation_returns_result(self):",
+        "        res = self.router.dispatch(1, 'heal', {'repo_path': '/app', 'tier': 'ultra'})",
+        "        self.assertEqual(res['result'], '/app:ultra')",
+        "",
+        "    def test_missing_required_argument_returns_jsonrpc_32602(self):",
+        "        res = self.router.dispatch(2, 'heal', {'repo_path': '/app'})",
+        "        self.assertIn('error', res)",
+        "        self.assertEqual(res['error']['code'], -32602)",
+        "",
+        "    def test_unknown_tool_returns_jsonrpc_32601(self):",
+        "        res = self.router.dispatch(3, 'nonexistent', {})",
+        "        self.assertEqual(res['error']['code'], -32601)",
+    ])
+    scenarios.append(s10)
+
     return scenarios
 
 
@@ -469,7 +589,7 @@ def run_autonomous_benchmark(
         verify_mutations=verify_mutations,
         synthesize_mutation_tests=synthesize_mutation_tests,
     )
-    tmp_root = Path(tempfile.mkdtemp(prefix="nforge_v3_bench_"))
+    tmp_root = Path(tempfile.mkdtemp(prefix="nforge_v4_2_bench_"))
     results: List[Dict[str, Any]] = []
     total_tests = 0
     healed_scenarios = 0
@@ -528,7 +648,7 @@ def run_autonomous_benchmark(
     agg_mut_rate = round(mutants_killed_all / max(1, mutants_tested_all), 4) if mutants_tested_all else 1.0
     avg_savings = round(sum(savings_ratios) / max(1, len(savings_ratios)), 4) if savings_ratios else 0.0
     return {
-        "version": "3.0.0",
+        "version": "4.2.0",
         "scenarios_total": len(results),
         "scenarios_healed": healed_scenarios,
         "total_unit_assertions_verified": total_tests,

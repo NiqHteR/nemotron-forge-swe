@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "nemotron-forge-swe": {
+      "command": "nforge",
+      "args": [
+        "mcp"
+      ],
+      "env": {
+        "NEBIUS_BASE_URL": "https://api.tokenfactory.nebius.com/v1",
+        "NEBIUS_SCOUT_MODEL": "nvidia/Llama-3_3-Nemotron-Super-49B-v1",
+        "NEBIUS_ARCHITECT_MODEL": "nvidia/Llama-3_1-Nemotron-Ultra-253B-v1"
+      }
+    }
+  }
+}

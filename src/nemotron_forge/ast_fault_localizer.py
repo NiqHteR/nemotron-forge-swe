@@ -1,4 +1,4 @@
-# Cross-File Propagated Ochiai Spectrum-Based Fault Localization (SBFL) Engine (V3.0).
+# Cross-File Propagated Ochiai Spectrum-Based Fault Localization (SBFL) Engine (V4.2).
 from __future__ import annotations
 
 import ast

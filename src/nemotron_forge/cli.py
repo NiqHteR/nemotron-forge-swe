@@ -1,4 +1,4 @@
-# Nemotron-Forge V3.0 CLI (`nforge`).
+# Nemotron-Forge V4.2 CLI (`nforge`).
 from __future__ import annotations
 
 import argparse
@@ -10,6 +10,7 @@ from .autonomous_swe_agent import NemotronForgeAgent
 from .benchmark_suite import run_autonomous_benchmark
 from .compliance import NebiusComplianceGuard
 from .live_server import create_command_center_server
+from .mcp_server import NemotronForgeMCPServer
 from .token_factory_client import NebiusTokenFactoryClient
 
 
@@ -70,9 +71,17 @@ def cmd_heal(args: argparse.Namespace) -> int:
     return 0 if outcome.get("healed") else 1
 
 
+def cmd_mcp(args: argparse.Namespace) -> int:
+    srv = NemotronForgeMCPServer(repo_root=_repo_root())
+    if args.list_tools:
+        print(json.dumps({"protocolVersion": srv.PROTOCOL_VERSION, "tools": srv.list_tools()}, indent=2, ensure_ascii=False))
+        return 0
+    return srv.serve_stdio()
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     httpd = create_command_center_server(_repo_root(), host=args.host, port=args.port)
-    print(f"[Nemotron-Forge V3 Full-Stack Command Center] http://{args.host}:{args.port} aktif (Ctrl+C ile durdur)")
+    print(f"[Nemotron-Forge V4.2 Full-Stack Command Center] http://{args.host}:{args.port} aktif (Ctrl+C ile durdur)")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -85,7 +94,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nforge",
-        description="Nemotron-Forge V3.0: Direct Nebius Token Factory & NVIDIA Nemotron Autonomous SWE Agent",
+        description="Nemotron-Forge V4.2: Direct Nebius Token Factory & NVIDIA Nemotron Autonomous SWE Agent",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -95,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_aud = sub.add_parser("audit", help="Run OSI Apache-2.0, anti-router & secret-hygiene compliance audit")
     p_aud.set_defaults(func=cmd_audit)
 
-    p_ben = sub.add_parser("bench", help="Run 8-scenario multi-file SWE + autonomous mutation-hardening benchmark")
+    p_ben = sub.add_parser("bench", help="Run 10-scenario multi-file SWE + autonomous mutation-hardening benchmark")
     p_ben.add_argument("--no-mutation", action="store_true", help="Skip AST mutation verification")
     p_ben.add_argument("--no-test-synth", action="store_true", help="Skip autonomous witness test synthesis")
     p_ben.set_defaults(func=cmd_bench)
@@ -108,6 +117,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_heal.add_argument("--no-mutation", action="store_true", help="Skip AST mutation verification")
     p_heal.add_argument("--no-test-synth", action="store_true", help="Skip autonomous witness test synthesis")
     p_heal.set_defaults(func=cmd_heal)
+
+    p_mcp = sub.add_parser("mcp", help="Run Model Context Protocol (MCP) JSON-RPC 2.0 Stdio Server for IDEs")
+    p_mcp.add_argument("--list-tools", action="store_true", help="Print exposed MCP tool schemas and exit")
+    p_mcp.set_defaults(func=cmd_mcp)
 
     p_srv = sub.add_parser("serve", help="Start live Full-Stack REST + Web Command Center")
     p_srv.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")

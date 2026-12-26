@@ -1,4 +1,4 @@
-# Zero-Dependency Full-Stack JSON REST + Static Web Command Center Server (V3.0).
+# Zero-Dependency Full-Stack JSON REST + Static Web Command Center Server (V4.2).
 from __future__ import annotations
 
 import http.server
@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional
 from .autonomous_swe_agent import NemotronForgeAgent
 from .benchmark_suite import run_autonomous_benchmark
 from .compliance import ComplianceViolationError, NebiusComplianceGuard
+from .mcp_server import NemotronForgeMCPServer
 from .nemotron_router import NemotronComplexityRouter
 from .token_factory_client import NebiusTokenFactoryClient
 
@@ -33,6 +34,7 @@ def create_command_center_server(
     docs_dir = repo_root / "docs"
     ledger_path = repo_root / "receipts" / "nebius_provenance_ledger.jsonl"
     env_file = dotenv_target or (repo_root.parent / ".env")
+    mcp_srv = NemotronForgeMCPServer(repo_root=repo_root)
 
     class ForgeRequestHandler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -69,7 +71,8 @@ def create_command_center_server(
                     {
                         "ok": True,
                         "mode": "LIVE_PYTHON_FULLSTACK_BACKEND",
-                        "version": "3.0.0",
+                        "version": "4.2.0",
+                        "mcp_tools_count": len(mcp_srv.list_tools()),
                         "endpoint": client.base_url,
                         "api_key_present": bool(client.api_key),
                         "scout_model": client.scout_model,
@@ -78,6 +81,10 @@ def create_command_center_server(
                         "ledger_receipts": count,
                     },
                 )
+                return
+
+            if parsed.path == "/api/mcp-tools":
+                self._send_json(200, {"ok": True, "protocol": mcp_srv.PROTOCOL_VERSION, "tools": mcp_srv.list_tools()})
                 return
 
             if parsed.path == "/api/router-profile":
@@ -125,6 +132,11 @@ def create_command_center_server(
                 payload = self._read_json_body()
             except Exception as exc:
                 self._send_json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
+                return
+
+            if parsed.path == "/api/mcp":
+                resp = mcp_srv.handle_jsonrpc_message(payload)
+                self._send_json(200, resp or {"jsonrpc": "2.0", "result": "notification_ack"})
                 return
 
             if parsed.path == "/api/validate-endpoint":

@@ -1,4 +1,4 @@
-# Direct Nebius Token Factory HTTPS Client + SHA-256 Hash-Chained Provenance Ledger (V3.0).
+# Direct Nebius Token Factory HTTPS Client + SHA-256 Hash-Chained Provenance Ledger (V4.2).
 from __future__ import annotations
 
 import datetime as dt
@@ -147,7 +147,7 @@ class NebiusTokenFactoryClient:
         headers = {
             "Accept": "application/json",
             "Content-Type": "application/json",
-            "User-Agent": "NemotronForge-SWE/3.0 (Direct-Nebius-TokenFactory; Apache-2.0)",
+            "User-Agent": "NemotronForge-SWE/4.2 (Direct-Nebius-TokenFactory; Apache-2.0)",
         }
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -210,7 +210,7 @@ class NebiusTokenFactoryClient:
             )
             self.ledger.record(
                 {
-                    "event": "token_factory_probe_v3",
+                    "event": "token_factory_probe_v4_2",
                     "endpoint": report["configured_base_url"],
                     "endpoint_reachable": report["endpoint_reachable"],
                     "live_authenticated": False,
@@ -250,7 +250,7 @@ class NebiusTokenFactoryClient:
                     report["architect_model"] = self.architect_model
 
                 ping = self.chat_completion(
-                    prompt='Return exact JSON: {"engine":"nemotron-forge-v3","nebius_direct":true}',
+                    prompt='Return exact JSON: {"engine":"nemotron-forge-v4_2","nebius_direct":true}',
                     tier="scout",
                     detailed_thinking=False,
                     max_tokens=64,
@@ -273,7 +273,7 @@ class NebiusTokenFactoryClient:
     def chat_completion(
         self,
         prompt: str,
-        system_instruction: str = "You are Nemotron-Forge V3, an execution-verified autonomous software engineering agent.",
+        system_instruction: str = "You are Nemotron-Forge V4.2, an execution-verified autonomous software engineering agent.",
         tier: str = "architect",
         detailed_thinking: bool = True,
         max_tokens: int = 2048,
@@ -310,7 +310,7 @@ class NebiusTokenFactoryClient:
 
         receipt = self.ledger.record(
             {
-                "event": "nemotron_chat_completion_v3",
+                "event": "nemotron_chat_completion_v4_2",
                 "endpoint": self.base_url,
                 "model": model_id,
                 "tier": tier,

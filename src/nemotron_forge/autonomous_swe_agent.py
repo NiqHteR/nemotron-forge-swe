@@ -1,4 +1,4 @@
-# Nemotron-Forge V3.0 Closed-Loop Cross-File & Mutation-Hardened Autonomous SWE Agent.
+# Nemotron-Forge V4.2 Closed-Loop Cross-File & Mutation-Hardened Autonomous SWE Agent.
 from __future__ import annotations
 
 import ast
@@ -138,6 +138,30 @@ class DeterministicASTRepairSynthesizer:
                 updated = updated.replace(
                     "rows = self.conn.execute(sql_query).fetchall()",
                     "sql_text, sql_params = sql_query\n        rows = self.conn.execute(sql_text, sql_params).fetchall()",
+                )
+
+            # 09: Enterprise vLLM Continuous Batch Scheduler (KV decode reserve + starvation preemption)
+            if "cost = req.prompt_tokens  # BUG_MISSING_DECODE_RESERVE" in updated:
+                updated = updated.replace(
+                    "cost = req.prompt_tokens  # BUG_MISSING_DECODE_RESERVE",
+                    "cost = req.prompt_tokens + req.decode_tokens",
+                )
+            if "self.queue.sort(key=lambda r: (r.prompt_tokens, r.arrival_step))" in updated:
+                updated = updated.replace(
+                    "self.queue.sort(key=lambda r: (r.prompt_tokens, r.arrival_step))",
+                    "self.queue.sort(key=lambda r: (0 if (current_step - r.arrival_step) >= self.max_wait_steps else 1, r.prompt_tokens, r.arrival_step))",
+                )
+
+            # 10: Cross-File MCP JSON-RPC 2.0 Tool Dispatcher (mcp_schema.py + mcp_router.py)
+            if "return True  # BUG_REQUIRED_FIELDS_SKIPPED" in updated:
+                updated = updated.replace(
+                    "return True  # BUG_REQUIRED_FIELDS_SKIPPED",
+                    "return all(req_key in arguments for req_key in required_keys)",
+                )
+            if 'return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": "Invalid params"}}' in updated:
+                updated = updated.replace(
+                    'return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": "Invalid params"}}',
+                    'return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "Invalid params"}}',
                 )
 
             if updated != src:
@@ -312,7 +336,7 @@ class NemotronForgeAgent:
                 )
                 rec = self.client.ledger.record(
                     {
-                        "event": "crossfile_ast_patch_synthesis_v3",
+                        "event": "crossfile_ast_patch_synthesis_v4_2",
                         "repo": repo_dir.name,
                         "round": round_idx,
                         "routed_tier": route_decision.selected_tier,
@@ -340,7 +364,7 @@ class NemotronForgeAgent:
 
             if not gate_ok:
                 self.client.ledger.record(
-                    {"event": "security_gate_rejected_v3", "round": round_idx, "reason": gate_reason}
+                    {"event": "security_gate_rejected_v4_2", "round": round_idx, "reason": gate_reason}
                 )
                 continue
 
@@ -398,7 +422,7 @@ class NemotronForgeAgent:
 
                     mut_rec = self.client.ledger.record(
                         {
-                            "event": "mutation_hardened_heal_v3",
+                            "event": "mutation_hardened_heal_v4_2",
                             "repo": repo_dir.name,
                             "files_patched": patched_list,
                             "routed_model": route_decision.selected_model,

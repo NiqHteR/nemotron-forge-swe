@@ -1,4 +1,4 @@
-# Cross-File AST Module Import & Function Call-Graph Propagation Engine (V3.0).
+# Cross-File AST Module Import & Function Call-Graph Propagation Engine (V4.2).
 from __future__ import annotations
 
 import ast

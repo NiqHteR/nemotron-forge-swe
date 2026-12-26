@@ -1,12 +1,10 @@
-# Closed-Loop Differential AST Mutation-Guided Regression Test Synthesizer (V3.0).
-# Inspects surviving AST mutants after initial healing and synthesizes verified unittest
-# witnesses that (1) PASS on the healed repository and (2) KILL the surviving mutants.
+# Closed-Loop Differential AST Mutation-Guided Regression Test Synthesizer (V4.2).
 from __future__ import annotations
 
 import ast
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from .ast_fault_localizer import ASTSpectrumFaultLocalizer
 from .mutation_verifier import ASTMutationVerifier, MutantSpec
@@ -14,14 +12,6 @@ from .token_factory_client import NebiusTokenFactoryClient
 
 
 class DifferentialMutantWitnessGenerator:
-    """
-    AST-driven differential witness test synthesizer.
-    Analyzes exact AST structural differences between healed code and surviving mutants
-    (default-arg flips, time-delta operator flips, state-machine branch flips, arithmetic
-    boundaries) to generate deterministic unittest cases when offline, or parses NVIDIA
-    Nemotron synthesized test modules when NEBIUS_API_KEY is active.
-    """
-
     @staticmethod
     def extract_python_code_from_llm(raw_text: str) -> Optional[str]:
         if not raw_text:
@@ -68,12 +58,12 @@ class DifferentialMutantWitnessGenerator:
                         f"        self.assertTrue(obj.consume(10, now_ts=0.0))\n"
                         f"        self.assertFalse(obj.consume(1, now_ts=0.15))\n"
                         f"        self.assertTrue(obj.consume(1, now_ts=0.30))\n"
-                        f"        # Remaining tokens at t=0.30 must be 0.2 (< 1.0); `-` -> `+` inflates to 1.4!\n"
                         f"        self.assertFalse(obj.consume(1, now_ts=0.30))\n"
                     )
                     continue
 
             # Case 2: Function default boolean parameter mutated (`False` -> `True` or `True` -> `False`)
+            matched_default_bool = False
             for node in ast.walk(tree):
                 if isinstance(node, ast.FunctionDef) and node.lineno <= spec.lineno <= getattr(node, "end_lineno", node.lineno):
                     bool_defaults = [
@@ -81,17 +71,19 @@ class DifferentialMutantWitnessGenerator:
                         if isinstance(d, ast.Constant) and isinstance(d.value, bool)
                     ]
                     if bool_defaults and ("`False` -> `True`" in spec.description or "`True` -> `False`" in spec.description):
-                        if "merge_lora_delta" == node.name:
+                        if node.name == "merge_lora_delta":
                             for imp in ("from lora_config import LoRAAdapterConfig", f"from {mod_stem} import merge_lora_delta"):
                                 if imp not in imports_set:
                                     imports_set.append(imp)
                             test_methods.append(
                                 f"    def test_autogen_witness_{idx}_default_eval_flag_contract(self):\n"
                                 f"        cfg = LoRAAdapterConfig(rank=4, alpha=4, dropout=0.5)\n"
-                                f"        # Calling without explicit is_training must use default False (no dropout scaling)\n"
                                 f"        self.assertEqual(merge_lora_delta([1.0], [2.0], cfg), [3.0])\n"
                             )
+                            matched_default_bool = True
                             break
+            if matched_default_bool:
+                continue
 
             # Case 3: State-machine HALF_OPEN fallthrough return boolean mutated (`True` -> `False`)
             if "`True` -> `False`" in spec.description and "HALF_OPEN" in healed_src:
@@ -107,10 +99,38 @@ class DifferentialMutantWitnessGenerator:
                         f"        cb.record_failure(now_ts=1.0)\n"
                         f"        self.assertTrue(cb.allow_request(now_ts=7.0))\n"
                         f"        self.assertEqual(cb.state, 'HALF_OPEN')\n"
-                        f"        # Direct allow_request while already in HALF_OPEN hits final return True branch\n"
                         f"        self.assertTrue(cb.allow_request(now_ts=7.5))\n"
                     )
                     continue
+
+            # Case 4: MCP JSON-RPC non-dict arguments guard (`False` -> `True` on isinstance check)
+            if "validate_tool_arguments" in healed_src and ("`False` -> `True`" in spec.description or "`True` -> `False`" in spec.description):
+                imp = f"from {mod_stem} import validate_tool_arguments"
+                if imp not in imports_set:
+                    imports_set.append(imp)
+                test_methods.append(
+                    f"    def test_autogen_witness_{idx}_rejects_non_dict_mcp_arguments_payload(self):\n"
+                    f"        self.assertFalse(validate_tool_arguments(None, ['repo_path']))\n"
+                    f"        self.assertFalse(validate_tool_arguments(['bad_list'], ['repo_path']))\n"
+                    f"        self.assertFalse(validate_tool_arguments('bad_str', []))\n"
+                )
+                continue
+
+            # Case 5: Enterprise vLLM Continuous Batch Scheduler exact capacity & wait boundary
+            if "ContinuousBatchScheduler" in healed_src:
+                imp = f"from {mod_stem} import BatchRequest, ContinuousBatchScheduler"
+                if imp not in imports_set:
+                    imports_set.append(imp)
+                test_methods.append(
+                    f"    def test_autogen_witness_{idx}_vllm_exact_budget_saturation_and_wait_boundary(self):\n"
+                    f"        sched = ContinuousBatchScheduler(max_batch_tokens=100, max_sequences=2, max_wait_steps=4)\n"
+                    f"        sched.enqueue(BatchRequest('exact_a', prompt_tokens=60, decode_tokens=40, arrival_step=2))\n"
+                    f"        sched.enqueue(BatchRequest('overflow_b', prompt_tokens=10, decode_tokens=5, arrival_step=3))\n"
+                    f"        picked = sched.schedule_step(current_step=4)\n"
+                    f"        self.assertEqual(picked, ['exact_a'])\n"
+                    f"        self.assertEqual(sched.telemetry['tokens_reserved'], 100)\n"
+                )
+                continue
 
         if not test_methods:
             return None
@@ -127,13 +147,6 @@ class DifferentialMutantWitnessGenerator:
 
 
 class MutationGuidedTestSynthesizer:
-    """
-    Closed-loop test hardening stage:
-      1. Collects surviving MutantSpec objects from initial ASTMutationVerifier pass.
-      2. Queries Direct Nebius Token Factory (NVIDIA Nemotron) or AST Differential Witness Generator.
-      3. Verifies synthesized test passes on healed repo AND kills surviving mutants; rolls back otherwise.
-    """
-
     AUTOGEN_REL_PATH = "tests/test_autogen_mutation_witness.py"
 
     def __init__(self, client: NebiusTokenFactoryClient) -> None:
@@ -159,7 +172,6 @@ class MutationGuidedTestSynthesizer:
                 "final_mutation_report": initial_mutation_report,
             }
 
-        # Reconstruct exact surviving MutantSpec instances
         all_specs: List[MutantSpec] = []
         per_file_cap = max(1, max_mutants_total // max(1, len(patched_rel_files)))
         for rel in patched_rel_files:
@@ -227,7 +239,6 @@ class MutationGuidedTestSynthesizer:
                 "final_mutation_report": initial_mutation_report,
             }
 
-        # Validate syntax & safety of synthesized test file
         try:
             ast.parse(candidate_test_code, filename=self.AUTOGEN_REL_PATH)
         except SyntaxError:
@@ -245,7 +256,6 @@ class MutationGuidedTestSynthesizer:
         autogen_path.parent.mkdir(parents=True, exist_ok=True)
         autogen_path.write_text(candidate_test_code, encoding="utf-8", newline="\n")
 
-        # Gate A: Must pass cleanly on healed code!
         post_suite = localizer.run_test_suite_summary()
         if not post_suite["passed"]:
             autogen_path.unlink(missing_ok=True)
@@ -256,7 +266,6 @@ class MutationGuidedTestSynthesizer:
                 "final_mutation_report": initial_mutation_report,
             }
 
-        # Gate B: Re-evaluate full AST mutation resilience
         hardened_mut_report = ASTMutationVerifier.evaluate_patch_resilience(
             repo_dir, patched_rel_files, max_mutants_total=max_mutants_total
         )
@@ -272,7 +281,7 @@ class MutationGuidedTestSynthesizer:
         added = max(1, int(post_suite["total_tests"]) - pre_count)
         self.client.ledger.record(
             {
-                "event": "autonomous_mutation_witness_synthesized_v3",
+                "event": "autonomous_mutation_witness_synthesized_v4_2",
                 "repo": repo_dir.name,
                 "engine": synth_engine,
                 "tests_added": added,

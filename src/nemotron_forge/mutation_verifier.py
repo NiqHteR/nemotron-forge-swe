@@ -1,4 +1,4 @@
-# Automated AST Mutation Testing Verifier for Patched Repositories (V3.0).
+# Automated AST Mutation Testing Verifier for Patched Repositories (V4.2).
 from __future__ import annotations
 
 import ast
