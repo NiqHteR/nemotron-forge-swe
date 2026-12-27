@@ -1,0 +1,128 @@
+{
+  "mcpVersion": "2025-06-18",
+  "protocol": "json-rpc-2.0",
+  "name": "nemotron-forge-swe",
+  "version": "5.1.0",
+  "license": "Apache-2.0",
+  "title": "Nemotron-Forge SWE — Autonomous Dual-Tier NVIDIA Nemotron Coding & Mutation-Verified Repair Server",
+  "description": "Autonomous software engineering MCP server powered exclusively by direct Nebius Token Factory API (nvidia/Llama-3_3-Nemotron-Super-49B-v1 + nvidia/Llama-3_1-Nemotron-Ultra-253B-v1) with surgical hunk context compression, <think> trace auditing, and AST mutation-tested witness test synthesis.",
+  "homepage": "https://niqhter.github.io/nemotron-forge-swe/",
+  "repository": "https://github.com/NiqHteR/nemotron-forge-swe",
+  "inferenceCompliance": {
+    "provider": "Nebius Token Factory / Nebius AI Cloud",
+    "endpoint": "https://api.tokenfactory.nebius.com/v1",
+    "thirdPartyRoutersBlocked": true,
+    "models": [
+      "nvidia/Llama-3_3-Nemotron-Super-49B-v1",
+      "nvidia/Llama-3_1-Nemotron-Ultra-253B-v1"
+    ],
+    "liveProofStatus": "AWAITING_NEBIUS_API_KEY_TLS_VERIFIED",
+    "liveProofUrl": "https://niqhter.github.io/nemotron-forge-swe/live_nebius_nemotron_proof.json",
+    "proofSha256": "43da4193e22e87c778268a93635f8da1fa1e1157e74c5d96d7f791dc175b8e77"
+  },
+  "transports": {
+    "stdio": {
+      "command": "nforge",
+      "args": [
+        "mcp"
+      ],
+      "env": [
+        "NEBIUS_API_KEY"
+      ]
+    },
+    "httpJsonRpc": {
+      "path": "/api/mcp",
+      "method": "POST",
+      "contentType": "application/json"
+    }
+  },
+  "tools": [
+    {
+      "name": "nemotron_scout_localize",
+      "description": "Fast fault localization & surgical hunk extraction via Llama-3_3-Nemotron-Super-49B-v1",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "repo_path",
+          "failure_trace"
+        ],
+        "properties": {
+          "repo_path": {
+            "type": "string"
+          },
+          "failure_trace": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "nemotron_architect_repair",
+      "description": "Multi-file surgical patch synthesis with detailed <think> trace via Llama-3_1-Nemotron-Ultra-253B-v1",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "hunks",
+          "test_command"
+        ],
+        "properties": {
+          "hunks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "test_command": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "nemotron_synthesize_witness_tests",
+      "description": "Autonomous boundary witness test synthesis targeting surviving AST mutants",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "target_module"
+        ],
+        "properties": {
+          "target_module": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "nemotron_mutation_gate",
+      "description": "Deterministic AST mutation testing gate with SHA-256 evidence chain",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "module_path",
+          "test_path"
+        ],
+        "properties": {
+          "module_path": {
+            "type": "string"
+          },
+          "test_path": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "nemotron_compliance_audit",
+      "description": "Verifies direct Nebius Token Factory endpoint compliance, zero router usage, and SHA-256 hash chain integrity",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "verify_live_tls": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ]
+}

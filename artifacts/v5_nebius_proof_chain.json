@@ -1,0 +1,20 @@
+{
+  "project": "nemotron-forge-swe",
+  "version": "5.1.0",
+  "v4_2_anchor_links": 154,
+  "v4_2_anchor_sha256": "38dc79d5bca6a7bc105c1845d4e87d477c744d703af99106408aef9d562e9ffa",
+  "total_verified_chain_length": 155,
+  "latest_link_sha256": "5281ac0bc2f97aef5e8beae045a12f25c5f457e7d67e9ec340f43c2b42cb2a6b",
+  "updated_at_utc": "2026-12-27T12:28:13Z",
+  "v5_links": [
+    {
+      "index": 155,
+      "stage": "V5.1",
+      "timestamp_utc": "2026-12-27T12:28:13Z",
+      "prev_sha256": "38dc79d5bca6a7bc105c1845d4e87d477c744d703af99106408aef9d562e9ffa",
+      "proof_status": "AWAITING_NEBIUS_API_KEY_TLS_VERIFIED",
+      "proof_sha256_receipt": "43da4193e22e87c778268a93635f8da1fa1e1157e74c5d96d7f791dc175b8e77",
+      "link_sha256": "5281ac0bc2f97aef5e8beae045a12f25c5f457e7d67e9ec340f43c2b42cb2a6b"
+    }
+  ]
+}

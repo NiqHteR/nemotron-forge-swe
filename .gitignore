@@ -20,3 +20,8 @@ venv/
 # Ephemeral execution sandboxes
 .nforge_worktrees/
 tmp_bench_*/
+# SecretLeakageGuard V5.1
+.env.*
+!.env.example
+!.env.template
+*.pyc
