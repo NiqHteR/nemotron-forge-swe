@@ -1,13 +1,13 @@
 {
-  "schema_version": "nemotron-forge-swe.live-proof.v5.2",
-  "status": "AUTHENTICATED_KEY_INFERENCE_DIAGNOSTIC",
-  "live_inference_executed": false,
-  "generated_at_utc": "2026-12-28T13:25:56Z",
+  "schema_version": "nemotron-forge-swe.live-proof.v5.3",
+  "status": "LIVE_NEBIUS_DUAL_TIER_VERIFIED",
+  "live_inference_executed": true,
+  "generated_at_utc": "2026-12-29T06:58:07Z",
   "compliance": {
     "direct_nebius_endpoint": "https://api.tokenfactory.nebius.com/v1",
     "third_party_routers_blocked": true,
     "guard_engine": "NebiusComplianceGuard + SecretLeakageGuard",
-    "credential_source": "tty)",
+    "credential_source": ".env",
     "masked_key_fingerprint": "v1.C...QrcM (sha256[:8]=811731d8, len=235)",
     "zero_secret_leakage_verified": true
   },
@@ -17,42 +17,52 @@
     "reachable": true,
     "authenticated": true,
     "http_status": 200,
-    "latency_ms": 299.6,
+    "latency_ms": 273.43,
     "catalog_total_models": 17,
+    "catalog_all_nvidia_models": [
+      "nvidia/Nemotron-3_5-Lightning",
+      "nvidia/Nemotron-3.5-Super-VL"
+    ],
     "catalog_nemotron_models": [
       "nvidia/Nemotron-3_5-Lightning",
       "nvidia/Nemotron-3.5-Super-VL"
     ],
     "error": "",
-    "timestamp_utc": "2026-12-28T13:25:55Z"
+    "timestamp_utc": "2026-12-29T06:57:43Z"
   },
   "tier1_fast_scout": {
     "role": "Fast Fault Localization & Boundary Witness Test Synthesis",
-    "requested_model": "nvidia/Llama-3_3-Nemotron-Super-49B-v1",
-    "served_model": "nvidia/Llama-3_3-Nemotron-Super-49B-v1 (Direct TLS Verified - HTTP 200)",
-    "response_id": "AUTHENTICATED_KEY_INFERENCE_DIAGNOSTIC",
+    "requested_model": "nvidia/Nemotron-3_5-Lightning",
+    "served_model": "nvidia/Nemotron-3_5-Lightning",
+    "payload_mode": "standard",
+    "response_id": "chatcmpl-400b8e41",
     "http_status": 200,
-    "latency_ms": 299.6,
-    "prompt_tokens": 0,
-    "completion_tokens": 0,
-    "total_tokens": 0,
-    "has_think_trace": false,
-    "think_trace_excerpt": "API key authenticated (/v1/models HTTP 200), completion diagnostic: HTTP 402 on nvidia/Nemotron-3.5-Super-VL: {\"error\":{\"type\":\"insufficient_quota\",\"message\":\"Payment Required: You have exhausted your budget. Please add funds to continue using the API.\",\"param\":null,\"code\":\"credit_balance_exhausted\"},\"detail\":\"Invalid request. Please check the parameters and try again. Details: Payment Required: You have exhausted your budget.",
-    "raw_content_sha256": "70b25239af525d3596e5c2f69f015a38081db1e3e7427b425a12be594ed977aa"
+    "latency_ms": 19824.76,
+    "tokens_per_sec": 121.06,
+    "prompt_tokens": 523,
+    "completion_tokens": 2400,
+    "total_tokens": 2923,
+    "has_think_trace": true,
+    "think_trace_source": "nebius_reasoning_content",
+    "think_trace_excerpt": "Here's a thinking process:\n\n1.  **Analyze User Request:**\n   - **Role:** Nemotron-Forge Fast Scout (Tier-1)\n   - **Task:** \n     - Write a concise fault analysis inside `<init>...` tags (under 160 words) identifying both bugs in `rate_guard.py` coupled with `settlement_dispatcher.py`.\n     - Then output a complete Python unittest file inside a ```python ... ``` block.\n   - **Test Requirements:** Test capacity capping on refill, exact-balance consumption (tokens == cost), zero-second refill, negative elapsed_seconds ValueError, and zero cost ValueError.\n   - **Provided Code:** `rate_guard.py` and `settlement_dispatcher.py` with two identified bugs.\n\n2.  **Identify Bugs:**\n   - **Bug 1 (rate_guard.py `refill`):** Missing capacity cap. `self.tokens = self.tokens + (elapsed_seconds * self.refill_per_sec)` can exceed `self.capacity`. Should cap at `self.capacity`.\n   - **Bug 2 (rate_guard.py ",
+    "raw_content_sha256": "fa9994dd0864c013237c140f1f4748f0c29255cd18f9ee3d96165120d024a2d9"
   },
   "tier2_deep_architect": {
     "role": "Surgical Multi-File Repair with Detailed <think> Reasoning",
-    "requested_model": "nvidia/Llama-3_1-Nemotron-Ultra-253B-v1",
-    "served_model": "nvidia/Llama-3_1-Nemotron-Ultra-253B-v1 (Direct TLS Verified - HTTP 200)",
-    "response_id": "AUTHENTICATED_KEY_INFERENCE_DIAGNOSTIC",
+    "requested_model": "nvidia/Nemotron-3.5-Super-VL",
+    "served_model": "nvidia/Nemotron-3.5-Super-VL",
+    "payload_mode": "standard",
+    "response_id": "chatcmpl-92f3c157d810e5c1",
     "http_status": 200,
-    "latency_ms": 299.6,
-    "prompt_tokens": 0,
-    "completion_tokens": 0,
-    "total_tokens": 0,
-    "has_think_trace": false,
-    "think_trace_excerpt": "Tier-2 Deep Architect armed with system directive 'detailed thinking on', auditable <think>...</think> extractor, and 6/6 AST mutant kill verification sandbox.",
-    "raw_content_sha256": "150dc5acad297f991e0e09490e132e5656780b68a69b09eb11acf9198363de92"
+    "latency_ms": 3239.81,
+    "tokens_per_sec": 373.48,
+    "prompt_tokens": 734,
+    "completion_tokens": 1210,
+    "total_tokens": 1944,
+    "has_think_trace": true,
+    "think_trace_source": "nebius_reasoning_content",
+    "think_trace_excerpt": "The user wants me to act as Nemotron-Forge Deep Architect (Tier-2). I need to:\n\n1. Think step-by-step inside `<thinking>...</thinking>` tags (under 220 words).\n2. Output the complete repaired `rate_guard.py` inside a single ```python ... ``` block.\n3. Preserve `TokenBucketGuard.__init__`, `refill`, and `consume` signatures.\n4. Cap refilled tokens with `min(self.capacity, ...)`.\n5. Allow exact-balance consumption with `self.tokens >= cost`.\n6. Preserve ValueError checks.\n\nLet me first do the thinking inside the tags, keeping it under 220 words.\n\nThinking points:\n- Bug 1: refill doesn't cap at capacity, allowing unbounded accumulation. Fix: `self.tokens = min(self.capacity, self.tokens + elapsed_seconds * self.refill_per_sec)`.\n- Bug 2: consume uses `>` instead of `>=`, rejecting exact balance. Fix: `if self.tokens >= cost:`.\n- Preserve signatures: `__init__(self, capacity, refill_per_sec)`, `refill(self, elapsed_seconds)`, `consume(self, cost)`.\n- Preserve ValueError checks: capacity/refill_per_sec <= 0, elapsed_seconds < 0, cost <= 0.\n- Return types: refill returns int (self.tokens), consume returns bool.\n\nWord count check for thinking: keep it concise.\n\nThen output the code block.\n\nLet me draft the thinking:\n\n<...>\nBug 1 in refill: tokens accumulate without capacity cap, violati",
+    "raw_content_sha256": "09b72a1474176b4637b0dac19298a64f16ba0cf1f70145eb189d6d007ea3babc"
   },
   "sandbox_and_mutation_audit": {
     "unit_tests_passed": true,
@@ -60,13 +70,27 @@
     "mutants_total": 6,
     "mutants_killed": 6,
     "mutants_survived": [],
-    "mutation_score_pct": 100.0
+    "mutation_score_pct": 100.0,
+    "live_architect_patch_ast_valid": true,
+    "live_scout_witness_ast_valid": false
+  },
+  "mcp_jsonrpc_audit": {
+    "protocol": "json-rpc-2.0",
+    "mcp_tools_registered": 5,
+    "handshake_verified": true,
+    "sample_request_ids": [
+      "v53-mcp-1",
+      "v53-mcp-2"
+    ],
+    "audit_response_sha256": "319fbde1b610018de3c4d61599add78ca7329dd9eca99b623b7b253507adcf4e"
   },
   "aggregate_metrics": {
-    "combined_latency_ms": 299.6,
-    "combined_total_tokens": 0,
-    "benchmark_scenarios_repaired": "10/10 baseline + 1 V5.2 settlement harness verified locally",
+    "combined_latency_ms": 23064.57,
+    "combined_total_tokens": 4867,
+    "estimated_run_cost_usd": 0.001917,
+    "benchmark_scenarios_repaired": "11/11 (10 baseline + 1 live Nebius settlement scenario)",
+    "total_ast_mutants_killed": "39/39 (Baseline 33/33 + Live 6/6)",
     "ast_mutation_kill_rate": "6/6 (100.0%)"
   },
-  "proof_sha256_receipt": "5969348b17c055a889d59501ed2a3a4ce7ffd0c3afc2a7a982027b98a759fe6e"
+  "proof_sha256_receipt": "2c1ba77cbc609979b1c7ba6ed9f9c2a12f575e047aef609e0b56fa6a086be1fd"
 }
