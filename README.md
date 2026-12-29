@@ -4,10 +4,10 @@
 ![Nebius Live Proof](https://img.shields.io/badge/Nebius_Token_Factory-LIVE_VERIFIED_HTTP_200-059669?style=for-the-badge)
 ![NVIDIA Nemotron Dual-Tier](https://img.shields.io/badge/NVIDIA_Nemotron_3.5-Lightning_%2B_Super--VL-76b900?style=for-the-badge)
 ![AST Mutants Killed](https://img.shields.io/badge/AST_Mutants_Killed-39%2F39-10b981?style=for-the-badge)
-![Verification Suite](https://img.shields.io/badge/Tests-70%2F70_Passing-0284c7?style=for-the-badge)
+![Verification Suite](https://img.shields.io/badge/Tests-72%2F72_Passing-0284c7?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge)
 
-### Live Nebius Token Factory Verification & Dual-Tier NVIDIA Nemotron Telemetry (V6.0)
+### Live Nebius Token Factory Verification & Dual-Tier NVIDIA Nemotron Telemetry (V6.1)
 
 - **Live Command Center (GitHub Pages):** [https://niqhter.github.io/nemotron-forge-swe/](https://niqhter.github.io/nemotron-forge-swe/)
 - **Verifiable Live Nebius Receipt JSON:** [https://niqhter.github.io/nemotron-forge-swe/live_nebius_nemotron_proof.json](https://niqhter.github.io/nemotron-forge-swe/live_nebius_nemotron_proof.json)
@@ -18,7 +18,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Tier-1 Fast Scout** | `nvidia/Nemotron-3_5-Lightning` | `chatcmpl-400b8e41` | `19824.76 ms` | `121.06 tok/s` | `2923` | 56.6% AST Hunk Compression + Witness Test Synthesis (`trace=True`) |
 | **Tier-2 Deep Architect** | `nvidia/Nemotron-3.5-Super-VL` | `chatcmpl-92f3c157d810e5c1` | `3239.81 ms` | `373.48 tok/s` | `1944` | Multi-File Surgical Patch + Detailed Reasoning Trace (`trace=True`) |
-| **AST Mutation Gate** | Deterministic Sandbox + SHA-256 Ledger | `2c1ba77cbc609979...` | `< 2.0 s` | `70/70 Tests` | `Est. $0.001917` | **11/11 SWE Scenarios Repaired \| 39/39 AST Mutants Killed \| 158-Link Chain** |
+| **AST Mutation Gate** | Deterministic Sandbox + SHA-256 Ledger | `2c1ba77cbc609979...` | `< 2.0 s` | `72/72 Tests` | `Est. $0.001917` | **11/11 SWE Scenarios Repaired \| 39/39 AST Mutants Killed \| 159-Link Chain** |
 
 <!-- NEMOTRON_FORGE_LIVE_SHOWCASE_END -->
 

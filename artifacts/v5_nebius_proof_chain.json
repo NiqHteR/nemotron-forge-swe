@@ -1,11 +1,11 @@
 {
   "project": "nemotron-forge-swe",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "v4_2_anchor_links": 154,
   "v4_2_anchor_sha256": "38dc79d5bca6a7bc105c1845d4e87d477c744d703af99106408aef9d562e9ffa",
-  "total_verified_chain_length": 158,
-  "latest_link_sha256": "4e86024c0ae9a2fff61b39c9593f18d5318b3e32720b5fb6ff619da31a402b02",
-  "updated_at_utc": "2026-12-29T07:13:02Z",
+  "total_verified_chain_length": 159,
+  "latest_link_sha256": "746542a74788debede1e0524bb25e4c130977b282cbee5ecd8d5719c41fbfbda",
+  "updated_at_utc": "2026-12-29T08:35:08Z",
   "v5_links": [
     {
       "index": 155,
@@ -42,6 +42,16 @@
       "proof_status": "LIVE_NEBIUS_DUAL_TIER_VERIFIED",
       "proof_sha256_receipt": "2c1ba77cbc609979b1c7ba6ed9f9c2a12f575e047aef609e0b56fa6a086be1fd",
       "link_sha256": "4e86024c0ae9a2fff61b39c9593f18d5318b3e32720b5fb6ff619da31a402b02"
+    },
+    {
+      "index": 159,
+      "stage": "V6.1",
+      "timestamp_utc": "2026-12-29T08:35:08Z",
+      "prev_sha256": "4e86024c0ae9a2fff61b39c9593f18d5318b3e32720b5fb6ff619da31a402b02",
+      "proof_status": "LIVE_NEBIUS_DUAL_TIER_VERIFIED",
+      "proof_sha256_receipt": "2c1ba77cbc609979b1c7ba6ed9f9c2a12f575e047aef609e0b56fa6a086be1fd",
+      "live_audio_video_sha256": "8ff7256ed9b269efa8daf4a6b41b03315237143041ef594cf49fb9c0cf6b0725",
+      "link_sha256": "746542a74788debede1e0524bb25e4c130977b282cbee5ecd8d5719c41fbfbda"
     }
   ]
 }
