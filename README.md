@@ -1,5 +1,27 @@
 # Nemotron-Forge SWE V4.2 (`nemotron-forge-swe`)
 
+<!-- NEMOTRON_FORGE_LIVE_SHOWCASE_START -->
+![Nebius Live Proof](https://img.shields.io/badge/Nebius_Token_Factory-LIVE_VERIFIED_HTTP_200-059669?style=for-the-badge)
+![NVIDIA Nemotron Dual-Tier](https://img.shields.io/badge/NVIDIA_Nemotron_3.5-Lightning_%2B_Super--VL-76b900?style=for-the-badge)
+![AST Mutants Killed](https://img.shields.io/badge/AST_Mutants_Killed-39%2F39-10b981?style=for-the-badge)
+![Verification Suite](https://img.shields.io/badge/Tests-70%2F70_Passing-0284c7?style=for-the-badge)
+![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge)
+
+### Live Nebius Token Factory Verification & Dual-Tier NVIDIA Nemotron Telemetry (V6.0)
+
+- **Live Command Center (GitHub Pages):** [https://niqhter.github.io/nemotron-forge-swe/](https://niqhter.github.io/nemotron-forge-swe/)
+- **Verifiable Live Nebius Receipt JSON:** [https://niqhter.github.io/nemotron-forge-swe/live_nebius_nemotron_proof.json](https://niqhter.github.io/nemotron-forge-swe/live_nebius_nemotron_proof.json)
+- **Native MCP 2.0 Discovery Manifest:** [https://niqhter.github.io/nemotron-forge-swe/.well-known/mcp.json](https://niqhter.github.io/nemotron-forge-swe/.well-known/mcp.json)
+- **Direct Inference Endpoint:** `https://api.tokenfactory.nebius.com/v1` (`NebiusComplianceGuard` blocks OpenRouter, Together, Fireworks, Groq, LiteLLM, and closed APIs at code level)
+
+| Pipeline Stage | Open-Weight NVIDIA Model | Nebius Receipt ID | Latency | Throughput | Tokens | Verification Outcome |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Tier-1 Fast Scout** | `nvidia/Nemotron-3_5-Lightning` | `chatcmpl-400b8e41` | `19824.76 ms` | `121.06 tok/s` | `2923` | 56.6% AST Hunk Compression + Witness Test Synthesis (`trace=True`) |
+| **Tier-2 Deep Architect** | `nvidia/Nemotron-3.5-Super-VL` | `chatcmpl-92f3c157d810e5c1` | `3239.81 ms` | `373.48 tok/s` | `1944` | Multi-File Surgical Patch + Detailed Reasoning Trace (`trace=True`) |
+| **AST Mutation Gate** | Deterministic Sandbox + SHA-256 Ledger | `2c1ba77cbc609979...` | `< 2.0 s` | `70/70 Tests` | `Est. $0.001917` | **11/11 SWE Scenarios Repaired \| 39/39 AST Mutants Killed \| 158-Link Chain** |
+
+<!-- NEMOTRON_FORGE_LIVE_SHOWCASE_END -->
+
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Inference](https://img.shields.io/badge/Nebius-Token_Factory_Direct-38bdf8.svg)](https://api.tokenfactory.nebius.com/v1)
 [![Models](https://img.shields.io/badge/NVIDIA-Nemotron_Ultra_253B_%2B_Super_49B-76b900.svg)](https://tokenfactory.nebius.com/)

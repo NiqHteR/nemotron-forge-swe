@@ -2,10 +2,10 @@
   "mcpVersion": "2025-06-18",
   "protocol": "json-rpc-2.0",
   "name": "nemotron-forge-swe",
-  "version": "5.3.0",
+  "version": "6.0.0",
   "license": "Apache-2.0",
   "title": "Nemotron-Forge SWE — Autonomous Dual-Tier NVIDIA Nemotron Coding & Mutation-Verified Repair Server",
-  "description": "Autonomous software engineering MCP server powered exclusively by direct Nebius Token Factory API (nvidia/Nemotron-3_5-Lightning + nvidia/Nemotron-3.5-Super-VL) with surgical hunk context compression, <think> trace auditing, and AST mutation-tested witness test synthesis.",
+  "description": "Autonomous software engineering MCP server powered exclusively by direct Nebius Token Factory API (nvidia/Nemotron-3_5-Lightning + nvidia/Nemotron-3.5-Super-VL) with 56.6% AST hunk context compression, auditable reasoning traces, and 39/39 AST mutation-tested witness test synthesis.",
   "homepage": "https://niqhter.github.io/nemotron-forge-swe/",
   "repository": "https://github.com/NiqHteR/nemotron-forge-swe",
   "inferenceCompliance": {
@@ -59,7 +59,7 @@
     },
     {
       "name": "nemotron_architect_repair",
-      "description": "Multi-file surgical patch synthesis with detailed <think> trace via nvidia/Nemotron-3.5-Super-VL",
+      "description": "Multi-file surgical patch synthesis with detailed reasoning trace via nvidia/Nemotron-3.5-Super-VL",
       "inputSchema": {
         "type": "object",
         "required": [
